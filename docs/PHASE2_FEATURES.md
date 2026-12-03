@@ -429,9 +429,28 @@ It also changes how every screen behaves. Each one must show "saved on this phon
 > **Door groups are a distinct kind** (`device_types.kind = 'door_group'`): typA, typB, typC, typD
 > and doorleaf. Placing a typical in Riser Studio creates a door leaf plus its member devices, all
 > sharing one door id. The register labels them as door groups and flags them on import.
-> **Not in the extract, so left empty rather than guessed:** each type's "homes to", default
-> field of view and accessories. The catalog carries **no pricing** (confirmed by Jay); mapping
-> types and accessories to ERP products remains **DEVREG-3**.
+> ~~**Not in the extract, so left empty rather than guessed:** each type's "homes to", default
+> field of view and accessories.~~ **Catalog COMPLETED (DEVREG-1C, migration 0140, 2026-12-03)**
+> from a second extract of Riser Studio by Jay:
+> - **Homes to** (`homes_to_order text[]`) is an **ordered preference list**, where the first
+>   available wins. A camera prefers `sw`, then `rack`. `[]` marks a head-end that homes to nothing:
+>   nvr, ipanel, facp, rack, epanel and jb. The original single-value `homes_to` column (0136) was
+>   never filled and is superseded, not retyped (§1).
+> - **Field of view** (`default_fov`, `[degrees, metres]`) exists for the seven cameras only.
+> - **Accessories** (`accessories`, `[[name, qty]]`) keep their names verbatim. They're the stable key
+>   DEVREG-3 maps to ERP products.
+>   - `[]` means genuinely none: rex, siren, xfmr and doorleaf.
+>   - **typA–typD have `null`**: their accessories weren't in the extract, and "not given" isn't
+>     recorded as "none" (§2.8).
+> - **Door-group composition** (`door_members`, `[[member type, dx m, dz m, rotation °]]` from the
+>   door's origin, one shared door id). typC's two `pb` members are intentional, one wave-to-open
+>   button each side. doorleaf is the leaf itself (`[]`).
+> - The same data is in `lib/devices/riser-catalog-details.ts`, and a test keeps it identical to the
+>   migration and round-trips every type and every door-group member through the register.
+> - **Still no pricing anywhere.** Mapping types and accessories to ERP products remains **DEVREG-3**.
+> - **Open for DEVREG-2:** whether a member's offset is applied in the door's rotated frame or the
+>   floor's frame. The extract gives offsets and a rotation delta but doesn't say. The register
+>   stores members' positions as placed, so it isn't affected.
 >
 > **What DEVREG-1 established about the two device models:**
 > - **Riser Studio** (design): a device is `{id, t, b, f, x, z, rot, lab, mdl, to, ct, mh, notes, fov?, door?}`,

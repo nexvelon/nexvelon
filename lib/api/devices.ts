@@ -178,7 +178,20 @@ export async function listDevices(filters: DeviceListFilters = {}): Promise<Devi
 export interface DeviceDetail {
   device: DeviceRow;
   floor: DeviceFloor | null;
-  type: (DeviceType & { default_mount_height_m: number | null; default_cable_type: string | null; homes_to: string | null; accessories: unknown }) | null;
+  type:
+    | (DeviceType & {
+        default_mount_height_m: number | null;
+        default_cable_type: string | null;
+        /** DEVREG-1C — ordered preference list; [] = head-end; null = not given. */
+        homes_to_order: string[] | null;
+        /** [horizontal degrees, range m] for cameras; null otherwise. */
+        default_fov: [number, number] | null;
+        /** [[name, qty]]; [] = genuinely none; null = not given (§2.8). */
+        accessories: [string, number][] | null;
+        /** Door groups: [[member type, dx m, dz m, rotation °]]; null otherwise. */
+        door_members: [string, number, number, number][] | null;
+      })
+    | null;
 }
 
 export async function getDevice(id: string): Promise<DeviceDetail | null> {
