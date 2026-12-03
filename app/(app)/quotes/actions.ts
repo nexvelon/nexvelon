@@ -284,6 +284,26 @@ export async function upsertQuoteAction(
     // first-create and status transitions.
     const prior = await getQuoteById(quote.id);
 
+    // SCOPE-1 — this action had NO permission check: any signed-in user (View Only
+    // included) could create or edit any quote and set it to Approved through the
+    // server. Now: create needs quotes:create, edit needs quotes:edit, and moving
+    // a quote INTO Approved is Admin-only (Jay's rule; a client accepting through
+    // the portal is a separate, token-gated path). RLS additionally limits writes
+    // to quotes on sites the user holds.
+    const me = await getCurrentProfile();
+    if (!me) return { ok: false, error: "You're not signed in." };
+    const gate = await requireQuotesPermission(prior ? "edit" : "create");
+    if (!gate.ok) {
+      return { ok: false, error: prior ? "You don't have permission to edit quotes." : "You don't have permission to create quotes." };
+    }
+    const isAdmin = me.role === "Admin" && me.status === "Active";
+    if (quote.status === "Approved" && prior?.status !== "Approved" && !isAdmin) {
+      return { ok: false, error: "Only an Admin can approve a quote." };
+    }
+    if (!isAdmin && !quote.siteId) {
+      return { ok: false, error: "Choose one of the sites assigned to you before this quote can be saved." };
+    }
+
     // SEC-1 — a redacted caller (no viewMargin/viewInternal) never received the
     // real cost/margin/internal fields; restore them from `prior` so their save
     // cannot clobber the blob with the nulls we sent them.
@@ -389,6 +409,10 @@ export async function upsertQuoteAction(
     // them again on the way back so a redacted caller never sees them echoed.
     return { ok: true, data: redactQuote(saved, gates) };
   } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    if (/row-level security/i.test(message)) {
+      return { ok: false, error: "You can only save quotes on sites assigned to you." };
+    }
     return fail(e);
   }
 }

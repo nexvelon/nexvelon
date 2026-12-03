@@ -90,7 +90,7 @@ The v0.11 **dormant schema** (`0005`/`0006` — ~21 catalog/cache/runtime tables
 | # | Dimension | Status | Evidence |
 |---|---|---|---|
 | 1 | Field-level visibility | **PARTIAL — client-side only** | `viewMargin/viewCost/viewInternal` hidden in client components (`StockTab.tsx:49`, `AllocationsTab.tsx:30`, `PurchaseOrdersTab.tsx:60`, `ReportsTab.tsx:34`, `TotalsBar.tsx:40`, `NotesCards.tsx:171`); **server does not strip the fields** (`inventory/actions.ts` gates only `inventory:view`). See P0-1. |
-| 2 | Data scopes (own/team/project/client/all) | **ABSENT** | `DATA_SCOPES` only in the UI catalog `permissions-matrix.ts`; scope tables dormant; no filter injection, no scoping RLS |
+| 2 | Data scopes (own/team/project/client/all) | **BUILT — per-site (SCOPE-1, mig 0141)** | Scope unit is the **site**, assigned to a user or role (`site_assignments`). One resolver `nx_visible_site_ids()` drives RLS on 51 tables + `activity_log` (was `USING (true)`); a client is visible through its sites; site-less records are Admin-only; service-role paths (scheduled reports) are Admin-only in `lib/reports/access.ts`. Guard test keeps new site-linked tables from escaping. own/team scopes from the design are not built (site scope covers the need). |
 | 3 | Time-bounded grants w/ expiry | **ABSENT** | Live `user_permission_overrides` (`0115`) has `revoked_at` but **no `expires_at`**; resolver filters `revoked_at IS NULL` only |
 | 4 | Approval delegation w/ value caps | **ABSENT** | No code |
 | 5 | Request-admin-access workflow | **ABSENT** | Only dormant table refs in `smoke_chunk_02.sql`; no submit/approve/notify path |

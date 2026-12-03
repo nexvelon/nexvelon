@@ -5,6 +5,7 @@ import { AppShell } from "@/components/layout/AppShell";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { SessionSeededShell } from "@/components/auth/SessionSeededShell";
 import type { DbProfile } from "@/lib/types/database";
+import { ScopeBanner } from "@/components/scope/ScopeBanner";
 
 // ============================================================================
 // (app) route group layout — async server component.
@@ -80,6 +81,7 @@ export default async function AppGroupLayout({
     <SessionSeededShell profile={profile}>
       <RequireAuth>
         <AppShell>
+          <ScopeBanner />
           {children}
           <Toaster
             position="bottom-right"

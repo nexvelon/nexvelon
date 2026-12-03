@@ -58,11 +58,12 @@ describe("968-triple parity: FRESH seed === static matrix (8 roles)", () => {
       }
     }
     expect(mismatches).toEqual([]);
-    // The granted count the seed must reproduce exactly (audit 2a).
-    expect(granted).toBe(206);
+    // The granted count the seed must reproduce exactly (audit 2a). SCOPE-1 (0141)
+    // removed SalesRep clients:create and ProjectManager quotes:approve: 206 → 204.
+    expect(granted).toBe(204);
   });
 
-  it("the seeded matrix's granted count also equals 206", () => {
+  it("the seeded matrix's granted count also equals 204 (SCOPE-1)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -71,6 +72,6 @@ describe("968-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(206);
+    expect(dbGranted).toBe(204);
   });
 });

@@ -6,6 +6,8 @@ import { Card } from "@/components/ui/card";
 import { businessDate, formatCurrency } from "@/lib/format";
 import type { DbClientWithCounts, DbSite } from "@/lib/types/database";
 import { TIER_BADGE, initials } from "./shared";
+import { Can } from "@/lib/role-context";
+import { NoCreateReason } from "@/components/scope/NoCreateReason";
 
 export function ClientHeader({
   client,
@@ -119,15 +121,17 @@ export function ClientHeader({
             <Edit3 className="h-3 w-3" />
             Edit
           </button>
-          <button
-            type="button"
-            onClick={onAddSite}
-            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium text-white"
-            style={{ background: "var(--brand-primary)" }}
-          >
-            <Plus className="h-3 w-3" />
-            New site
-          </button>
+          <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+            <button
+              type="button"
+              onClick={onAddSite}
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium text-white"
+              style={{ background: "var(--brand-primary)" }}
+            >
+              <Plus className="h-3 w-3" />
+              New site
+            </button>
+          </Can>
         </div>
       </div>
     </Card>

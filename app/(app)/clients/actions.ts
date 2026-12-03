@@ -23,6 +23,7 @@ import {
   type ActivityContext,
 } from "@/lib/api/activity-log";
 import { getCurrentProfile } from "@/lib/auth/profile";
+import { can } from "@/lib/permissions/resolve";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { deleteInvitationStorage } from "@/lib/api/invitation-storage";
@@ -217,6 +218,27 @@ async function applyBillingSameAsSite<T extends DbClientInsert | DbClientUpdate>
  * import the server-only lib/api). Mirrors the Phase 3 Guardian gate:
  * getCurrentProfile().role === "Admin".
  */
+// SCOPE-1 — client/site/contact writes had NO permission check: any signed-in user
+// could create, edit or delete clients, sites and contacts. Each now needs the
+// clients permission for what it does (create · edit · delete), resolved
+// server-side through can() (DB matrix + per-user overrides). Sales Reps no
+// longer hold clients:create (migration 0141): an Admin creates clients and
+// sites and assigns them. RLS additionally limits writes to visible rows.
+const CLIENT_WRITE_DENIED: Record<"create" | "edit" | "delete", string> = {
+  create: "Only an Admin can add clients and sites. Ask an Admin to add it and assign you its sites.",
+  edit: "You don't have permission to change clients, sites or contacts.",
+  delete: "You don't have permission to remove clients, sites or contacts.",
+};
+
+async function requireClientWrite(
+  action: "create" | "edit" | "delete"
+): Promise<{ ok: false; error: string } | null> {
+  const me = await getCurrentProfile();
+  if (!me) return { ok: false, error: "You're not signed in." };
+  if (!(await can("clients", action))) return { ok: false, error: CLIENT_WRITE_DENIED[action] };
+  return null;
+}
+
 export async function getCurrentUserIsAdminAction(): Promise<
   ActionResult<{ isAdmin: boolean }>
 > {
@@ -274,6 +296,8 @@ export async function createClientAction(
   payload: DbClientInsert
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("create");
+    if (denied) return denied;
     const invalid = await validateClientPayload(payload);
     if (invalid) return invalid;
     // No site exists yet on first create, so the billing-copy is a no-op
@@ -294,6 +318,8 @@ export async function updateClientAction(
   payload: DbClientUpdate
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("edit");
+    if (denied) return denied;
     const invalid = await validateClientPayload(payload);
     if (invalid) return invalid;
     const finalPayload = await applyBillingSameAsSite(payload, id);
@@ -326,6 +352,8 @@ export async function deleteClientAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("delete");
+    if (denied) return denied;
     // POLISH-44 (CHANGE 5) — diagnostic logging on the soft-delete path.
     const me = await getCurrentProfile();
     console.error("[CLIENT SOFT DELETE]", { clientId: id, role: me?.role ?? null });
@@ -514,6 +542,8 @@ export async function createSiteAction(
   payload: DbSiteInsert
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("create");
+    if (denied) return denied;
     const row = await createSite(payload);
     await logActivity("site", row.id, "create", {}, siteRollup(row));
     revalidatePath("/clients");
@@ -528,6 +558,8 @@ export async function updateSiteAction(
   payload: DbSiteUpdate
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("edit");
+    if (denied) return denied;
     const before = await getSiteByIdForDiff(id);
     if (!before) return { ok: false, error: "Site not found" };
 
@@ -552,6 +584,8 @@ export async function deleteSiteAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("delete");
+    if (denied) return denied;
     // POLISH-46 (CHANGE 8) — soft-delete logging.
     const me = await getCurrentProfile();
     console.error("[SITE SOFT DELETE]", { siteId: id, role: me?.role ?? null });
@@ -702,6 +736,8 @@ export async function createContactAction(
   payload: DbContactInsert
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("edit");
+    if (denied) return denied;
     const row = await createContact(payload);
     await logActivity("contact", row.id, "create", {}, contactRollup(row));
     // POLISH-58 — diagnostic for site-scoped contacts (CRUD on /sites/[id]).
@@ -913,6 +949,8 @@ export async function updateContactAction(
   payload: DbContactUpdate
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("edit");
+    if (denied) return denied;
     const before = await getContactByIdForDiff(id);
     if (!before) return { ok: false, error: "Contact not found" };
 
@@ -943,6 +981,8 @@ export async function deleteContactAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
   try {
+    const denied = await requireClientWrite("delete");
+    if (denied) return denied;
     // AUD-2 — capture name + parent before the hard delete for the rolled-up row.
     const before = await getContactByIdForDiff(id).catch(() => null);
     // FIX-1: hard delete.

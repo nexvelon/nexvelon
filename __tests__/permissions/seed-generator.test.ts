@@ -8,12 +8,12 @@ import { grantedMatrixRows, buildGrantedMatrix, matrixHasPermission } from "@/li
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 
 describe("grantedMatrixRows", () => {
-  it("produces exactly 206 unique granted triples (8 roles) (deduped)", () => {
+  it("produces exactly 204 unique granted triples (8 roles) (deduped; SCOPE-1 removed 2)", () => {
     const rows = grantedMatrixRows();
-    expect(rows).toHaveLength(206);
+    expect(rows).toHaveLength(204);
     // No duplicate (role,resource,action) — the DB PK requires uniqueness.
     const keys = new Set(rows.map((r) => `${r.role}:${r.resource}:${r.action}`));
-    expect(keys.size).toBe(206);
+    expect(keys.size).toBe(204);
   });
 
   it("Admin = full() = every resource × every action (121 rows)", () => {
@@ -32,6 +32,12 @@ describe("grantedMatrixRows", () => {
     expect(matrixHasPermission(m, "SalesRep", "quotes", "edit")).toBe(true);
     // but NOT quotes:delete (crud excludes delete)
     expect(matrixHasPermission(m, "SalesRep", "quotes", "delete")).toBe(false);
+    // SCOPE-1 — reps edit clients they can see but can't create clients or sites.
+    expect(matrixHasPermission(m, "SalesRep", "clients", "edit")).toBe(true);
+    expect(matrixHasPermission(m, "SalesRep", "clients", "create")).toBe(false);
+    // SCOPE-1 — quote approval is Admin-only.
+    expect(matrixHasPermission(m, "ProjectManager", "quotes", "approve")).toBe(false);
+    expect(matrixHasPermission(m, "Admin", "quotes", "approve")).toBe(true);
   });
 
   it("every generated row corresponds to a real ROLE_PERMISSIONS entry", () => {

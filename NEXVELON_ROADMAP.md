@@ -173,6 +173,20 @@ Each line is scoped to a single Claude Code paste.
     tabs read `role_permission_matrix`.
   - **Next is SCOPE-1, data scoping.** The unused `roles` / `user_role_assignments` tables from the
     earlier permissions design are still empty, and still to be adopted or retired.
+- **✅ SCOPE-1, per-site data visibility (built 2026-12-03; migration 0141 applied by Jay).**
+  - **The unit is the site.** `site_assignments` grants a site to a user or a role. One resolver,
+    `nx_visible_site_ids()`, feeds row security on 51 tables plus `activity_log`. The app explains
+    the scope via `lib/scope/visibility.ts`.
+  - **Rules:** Admin sees all; a new user sees nothing; a client is visible through its sites;
+    records with no site are Admin-only. Only Admins create clients and sites and approve quotes.
+    Scheduled reports are Admin-only.
+  - **Design and surface table:** `docs/SCOPE1_SITE_VISIBILITY.md`.
+  - **Guard:** `__tests__/scope/scope1-guard.test.ts` fails if a new site-linked table isn't
+    scoped or allowlisted.
+  - **Follow-ups (not built):**
+    - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
+    - attaching a site to Jay's 7 site-less quotes so reps can be given them;
+    - retiring the unused `roles` / `user_role_assignments` tables.
 - **Permissions dimensions 2–10** *(the rest of `NEXVELON_PERMISSIONS_DESIGN.md`
   v0.11 — carried forward)*: data scopes, time-bounded grants (`expires_at`),
   request-admin-access workflow, approval delegation with value caps,

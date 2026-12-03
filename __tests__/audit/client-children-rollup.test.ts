@@ -18,6 +18,11 @@ vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => ({ id: "u1", role: "Admin", status: "Active" }),
 }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+// SCOPE-1 — these actions now check clients:create/edit/delete; the caller here is an Admin.
+vi.mock("@/lib/permissions/resolve", async (orig) => ({
+  ...(await orig<typeof import("@/lib/permissions/resolve")>()),
+  can: async () => true,
+}));
 vi.mock("@/lib/api/invitation-storage", () => ({ deleteInvitationStorage: vi.fn() }));
 vi.mock("@/lib/api/activity-log", () => ({
   logActivity: h.logActivity,

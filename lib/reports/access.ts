@@ -90,14 +90,27 @@ export function gatesSignature(g: ReportFieldGates): string {
   return `${+g.inventoryCost}${+g.quoteMargin}${+g.quoteInternal}`;
 }
 
-export type SkipReason = "inactive" | "no_permission" | "no_email" | "owner_cannot_distribute";
+export type SkipReason = "inactive" | "no_permission" | "no_email" | "owner_cannot_distribute" | "site_scoped";
 
 export const SKIP_REASON_TEXT: Record<SkipReason, string> = {
   inactive: "Account isn't active.",
   no_permission: "Doesn't have permission to run this report.",
   no_email: "No email address on their account.",
   owner_cannot_distribute: "The owner isn't allowed to send reports to other people (reports:create).",
+  site_scoped:
+    "Sees only their assigned sites, and a scheduled report runs unattended over the whole business, so it can't be limited to their sites. They can run it themselves from Reports.",
 };
+
+/**
+ * SCOPE-1 — a scheduled report is generated unattended with the service role,
+ * which bypasses the per-site row security; nothing can make that run "as" a
+ * site-scoped person. So only Admins (who see everything) may own a running
+ * schedule or receive one. A scoped person runs the report themselves, which
+ * goes through their own session and is scoped. Recorded, never silent (§2.8).
+ */
+export function seesEverything(p: Principal): boolean {
+  return p.role === "Admin" && p.status === "Active";
+}
 
 export interface RecipientDecision {
   principal: Principal;
@@ -136,6 +149,13 @@ export function planDelivery(input: {
       recipients: [],
     };
   }
+  if (!seesEverything(owner)) {
+    return {
+      ownerOk: false,
+      ownerReason: `${owner.name} sees only their assigned sites. A scheduled report runs unattended over the whole business, so only an Admin can own one. The schedule is paused; ${owner.name} can run the report from Reports.`,
+      recipients: [],
+    };
+  }
   const ownerGates = fieldGatesFor(owner);
   const distribute = canDistribute(owner);
   const decisions = recipients.map((r): RecipientDecision => {
@@ -146,6 +166,7 @@ export function planDelivery(input: {
       return { principal: r, allowed: false, reason: "owner_cannot_distribute", gates };
     }
     if (!canRunReport(r, reportKey)) return { principal: r, allowed: false, reason: "no_permission", gates };
+    if (!seesEverything(r)) return { principal: r, allowed: false, reason: "site_scoped", gates };
     return { principal: r, allowed: true, gates };
   });
   return { ownerOk: true, recipients: decisions };

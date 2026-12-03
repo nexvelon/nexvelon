@@ -48,6 +48,8 @@ import {
   deletePendingApplicationAction,
 } from "./invite-actions";
 import type { DbClient, DbClientWithCounts } from "@/lib/types/database";
+import { Can } from "@/lib/role-context";
+import { NoCreateReason } from "@/components/scope/NoCreateReason";
 
 // FIX-1: dropped imports — getCurrentUserIsAdminAction (was used only by
 // the Show-archived admin gate) and restoreClientAction (no longer
@@ -361,15 +363,17 @@ export function ClientsView({ clients }: Props) {
               Export
             </button>
             {InviteButton}
-            <button
-              type="button"
-              onClick={() => router.push("/clients/new")}
-              className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-[12px] font-medium tracking-wide text-white"
-              style={{ background: "var(--brand-primary)" }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Add client
-            </button>
+            <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+              <button
+                type="button"
+                onClick={() => router.push("/clients/new")}
+                className="inline-flex items-center gap-1.5 rounded-md px-3.5 py-2 text-[12px] font-medium tracking-wide text-white"
+                style={{ background: "var(--brand-primary)" }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add client
+              </button>
+            </Can>
           </>
         }
       />

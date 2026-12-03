@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+
 // QUOTES-4 orientation note (do not mistake this for dead localStorage code):
 // the /quotes LIST page no longer uses this store — it moved to the
 // server-component + server-actions pattern (app/(app)/quotes/page.tsx +
@@ -210,7 +212,9 @@ export function upsertQuote(quote: Quote): void {
 
   void upsertQuoteAction(quote).then((res) => {
     if (!res.ok) {
+      // SCOPE-1 / §2.8 — a refused save must be visible, never a silent "Saved".
       console.error("[quote-store] upsert persist failed:", res.error);
+      toast.error("This quote wasn't saved", { description: res.error });
     }
   });
 }

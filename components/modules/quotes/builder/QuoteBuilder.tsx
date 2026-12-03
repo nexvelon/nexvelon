@@ -945,10 +945,13 @@ export function QuoteBuilder({
   // not re-written; skipped when read-only or past Draft (explicit actions own
   // those transitions). quote-store persists to the DB, so the autosaved Draft
   // shows up in /quotes on next load even if the tab was closed.
+  // SCOPE-1 — a non-admin can only save a quote on a site assigned to them, so
+  // autosave waits for a site rather than firing a save the server must refuse.
   const draftForAutosave =
     status === "Draft" &&
     !ro.readOnly &&
     !!clientId &&
+    (isAdmin || !!siteId) &&
     (sections.some((s) => s.items.length > 0) || !!name.trim())
       ? persist("Draft")
       : null;

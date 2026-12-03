@@ -116,6 +116,29 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Clients, sites and everything on them — people see only the sites assigned to them (SCOPE-1)
+
+- **Everyone except Admins now sees only the sites assigned to them**, and only the
+  records on those sites: quotes, projects, jobs, invoices, contracts, devices,
+  schedule, files and activity. A client shows up only if you hold at least one of
+  its sites, and on that client you see only your sites. Search, dashboard counts,
+  report runs and exports follow the same rule. Admins still see everything.
+- **A new user sees nothing until an Admin assigns them sites**, and every page says
+  so: "No sites are assigned to you yet…". Anyone with sites sees "Showing records
+  for the N sites assigned to you." at the top.
+- **Admins assign sites from the site's page**, under "Who can see this site": to one
+  person, or to everyone with a role. Removing access is one click. Each change is
+  recorded on the site's activity.
+- **Only Admins can add clients and sites.** Where the "Add client" / "Add site"
+  buttons were, others see "Only an Admin can add clients and sites."
+- **Only Admins can approve a quote.** Project Managers could before; they can't now.
+- **Sales Reps create quotes on their own sites only.** A quote must have one of
+  your sites before it saves; a quote with no site is visible only to Admins.
+- **Scheduled report emails go to Admins only.** A scheduled report runs over the
+  whole business, so it can't be limited to one person's sites. A schedule owned by
+  anyone else is paused with that reason; anyone can still run the report themselves
+  from Reports, scoped to their sites.
+
 ### Users & Permissions — roles can be edited and every real role can be invited (PERM-FIX-1)
 
 - **Edit on a role card now opens that role's permissions** (the Role Baselines
