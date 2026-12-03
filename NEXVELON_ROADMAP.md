@@ -385,7 +385,8 @@ deferred to after current work.
   Devices per site (`devices`), per-site floor geometry with an optional plan
   scale (`device_floors`), and the type vocabulary (`device_types`, keyed by
   Riser Studio type ids; **catalog of 62 types loaded by DEVREG-1B**, migration 0137,
-  with door typicals marked as door groups). List/detail at `/devices`; CSV/Excel
+  with door typicals marked as door groups; **completed by DEVREG-1C**, migration 0140:
+  homes-to preference order, camera field of view, accessories and door-group members). List/detail at `/devices`; CSV/Excel
   import with a dry-run preview and update-in-place re-import. Next:
   **DEVREG-2** Riser Studio project import/export (stores the project JSON per
   site; the type catalog is already loaded); **DEVREG-3**

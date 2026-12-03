@@ -19,6 +19,40 @@ import type { DeviceDetail } from "@/lib/api/devices";
 import { DeviceFormDrawer } from "./DeviceFormDrawer";
 import { DOOR_GROUP_BADGE_CLS, FIELD_LABEL_CLS, fmtNum, opcoText, show, type FloorOption, type ProjectOption, type SiteOption, type TypeOption } from "./shared";
 
+/** DEVREG-1C — what the Riser Studio catalog says about this device's type. An
+ *  empty list and a missing value read differently (§2.8): "none" vs "not given". */
+function TypeDefaults({ type }: { type: NonNullable<DeviceDetail["type"]> }) {
+  const homes =
+    type.homes_to_order == null
+      ? "not given"
+      : type.homes_to_order.length === 0
+        ? "nothing (it's a head-end)"
+        : type.homes_to_order.join(", then ");
+  const acc =
+    type.accessories == null
+      ? "not given"
+      : type.accessories.length === 0
+        ? "none"
+        : type.accessories.map(([n, q]) => `${n} ×${q}`).join(", ");
+  return (
+    <div className="text-muted-foreground mt-3 space-y-1 text-[11px]">
+      <p>
+        Type defaults: mount {type.default_mount_height_m != null ? `${type.default_mount_height_m} m` : "—"}, cable{" "}
+        {show(type.default_cable_type)}
+        {type.default_fov ? `, field of view ${type.default_fov[0]}° to ${type.default_fov[1]} m` : ""}.
+      </p>
+      <p>Homes to: {homes}.</p>
+      <p>Accessories: {acc}.</p>
+      {type.door_members && type.door_members.length > 0 && (
+        <p>
+          Door group members:{" "}
+          {type.door_members.map(([t, dx, dz, r]) => `${t} (${dx >= 0 ? "+" : ""}${dx}, ${dz >= 0 ? "+" : ""}${dz} m, ${r >= 0 ? "+" : ""}${r}°)`).join(", ")}.
+        </p>
+      )}
+    </div>
+  );
+}
+
 function Row({ label, value, mono }: { label: string; value: React.ReactNode; mono?: boolean }) {
   return (
     <div className="flex justify-between gap-4 border-b border-[var(--border)] py-1.5 last:border-0">
@@ -127,12 +161,7 @@ export function DeviceDetailView({
               are recorded as their own devices with the same door group.
             </p>
           )}
-          {type && (
-            <p className="text-muted-foreground mt-3 text-[11px]">
-              Type defaults: mount {type.default_mount_height_m != null ? `${type.default_mount_height_m} m` : "—"}, cable{" "}
-              {show(type.default_cable_type)}, homes to {show(type.homes_to)}.
-            </p>
-          )}
+          {type && <TypeDefaults type={type} />}
         </Card>
 
         <Card className="bg-card p-4 shadow-sm">

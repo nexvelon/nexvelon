@@ -116,6 +116,19 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Devices — each type now shows what it connects to and what it needs (DEVREG-1C)
+
+- A device's page now shows, from Riser Studio's catalog:
+  - **what its type homes to**, in order of preference (e.g. a camera: a PoE
+    switch, then a rack), or that it is itself a head-end;
+  - a camera's default **field of view and range**;
+  - its **accessories** with quantities (e.g. a dome camera: a mount / backbox,
+    2 RJ45 connectors, a 1 m patch cord). "None" is shown where a type genuinely
+    has none, and "not given" where the catalog doesn't say.
+- A **door group** (typicals A–D) lists its member devices and where each sits
+  relative to the door.
+- Still no prices; those come with the product mapping.
+
 ### Quote links and scheduled jobs work again (fix)
 
 - **Clients can open the quote link you send them again** without an account. Until
