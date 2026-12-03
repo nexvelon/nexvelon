@@ -23,6 +23,7 @@ import {
 import { inviteUserAction } from "@/app/(app)/users/actions";
 import { sanitizePhoneInput } from "@/lib/phone";
 import type { DbRole } from "@/lib/types/database";
+import { INVITABLE_ROLES } from "@/lib/permissions/roles";
 
 // ============================================================================
 // Invite User drawer (Admin-only).
@@ -32,41 +33,10 @@ import type { DbRole } from "@/lib/types/database";
 // the role we picked here. Their first sign-in flows through the magic
 // link → /auth/confirm → /auth/set-password.
 //
-// Role picker: only Admin + SalesRep are wired this session. The other
-// nine roles are visible-but-disabled with "Session B" hints, so admins
-// see what's coming without being able to invite into states the
-// permission matrix can't fully model yet.
+// Role picker (PERM-FIX-1): every role with its own permissions, from the ONE
+// role list in lib/permissions/roles.ts (the Roles tab and inviteUserAction read
+// the same list). Roles that exist only as a name in the database aren't offered.
 // ============================================================================
-
-type RoleOption = {
-  value: DbRole;
-  label: string;
-  hint?: string;
-  enabled: boolean;
-};
-
-const ROLE_OPTIONS: RoleOption[] = [
-  {
-    value: "Admin",
-    label: "Admin",
-    hint: "Full access across every module.",
-    enabled: true,
-  },
-  {
-    value: "SalesRep",
-    label: "Sales Rep",
-    hint: "Drafts quotes, manages clients. No margin or financials.",
-    enabled: true,
-  },
-  { value: "ProjectManager", label: "Project Manager", hint: "Coming in Session B", enabled: false },
-  { value: "LeadTechnician", label: "Lead Technician", hint: "Coming in Session B", enabled: false },
-  { value: "Technician", label: "Technician", hint: "Coming in Session B", enabled: false },
-  { value: "Dispatcher", label: "Dispatcher", hint: "Coming in Session B", enabled: false },
-  { value: "Warehouse", label: "Warehouse", hint: "Coming in Session B", enabled: false },
-  { value: "Accountant", label: "Accountant", hint: "Coming in Session B", enabled: false },
-  { value: "Subcontractor", label: "Subcontractor", hint: "Coming in Session B", enabled: false },
-  { value: "ViewOnly", label: "View Only", hint: "Coming in Session B", enabled: false },
-];
 
 interface Props {
   open: boolean;
@@ -221,26 +191,11 @@ export function InviteUserDrawer({ open, onOpenChange }: Props) {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {ROLE_OPTIONS.map((opt) => (
-                    <SelectItem
-                      key={opt.value}
-                      value={opt.value}
-                      disabled={!opt.enabled}
-                    >
+                  {INVITABLE_ROLES.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
                       <div className="flex flex-col">
-                        <span className="text-sm font-medium">
-                          {opt.label}
-                          {!opt.enabled && (
-                            <span className="text-muted-foreground ml-1.5 text-[10px]">
-                              · {opt.hint}
-                            </span>
-                          )}
-                        </span>
-                        {opt.enabled && opt.hint && (
-                          <span className="text-muted-foreground text-[11px]">
-                            {opt.hint}
-                          </span>
-                        )}
+                        <span className="text-sm font-medium">{opt.label}</span>
+                        <span className="text-muted-foreground text-[11px]">{opt.description}</span>
                       </div>
                     </SelectItem>
                   ))}

@@ -15,6 +15,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import { cn } from "@/lib/utils";
 import type { DbProfile } from "@/lib/types/database";
 import type { AuditEventWithProfile } from "@/lib/api/audit";
+import type { Role } from "@/lib/types";
 
 const TABS = [
   { key: "users", label: "Users" },
@@ -41,19 +42,27 @@ export default function UsersView({
   const { user } = useAuth();
   const [tab, setTab] = useState<TabKey>("users");
   const [inviteOpen, setInviteOpen] = useState(false);
+  // PERM-FIX-1 — the role open in the Role Baselines editor; a role card's Edit
+  // sets it and switches to that tab.
+  const [baselineRole, setBaselineRole] = useState<Role>("Admin");
+  const editRole = (r: Role) => {
+    setBaselineRole(r);
+    setTab("baselines");
+  };
 
   const counts = useCounts(realUsers);
 
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={`${counts.activeOrInvited} active · ${counts.invited} pending`}
+        eyebrow={`${counts.active} active · ${counts.invited} pending`}
         title="Users & Permissions"
         description="Identity directory · role presets · granular permissions matrix"
         actions={
           <>
             <button
               type="button"
+              onClick={() => setTab("log")}
               className="inline-flex items-center gap-1.5 rounded-md border bg-card px-3.5 py-2 text-[12px] font-medium tracking-wide hover:bg-muted/40"
               style={{
                 borderColor: "var(--brand-border)",
@@ -113,9 +122,9 @@ export default function UsersView({
           onInvite={() => setInviteOpen(true)}
         />
       )}
-      {tab === "roles" && <RolesTab />}
-      {tab === "matrix" && <PermissionsMatrixTab />}
-      {tab === "baselines" && <RoleBaselineEditor />}
+      {tab === "roles" && <RolesTab realUsers={realUsers} onEdit={editRole} />}
+      {tab === "matrix" && <PermissionsMatrixTab onEdit={editRole} />}
+      {tab === "baselines" && <RoleBaselineEditor role={baselineRole} onRoleChange={setBaselineRole} />}
       {tab === "log" && <ActivityLogTab events={auditEvents} />}
       {tab === "invites" && <InvitationsTab realUsers={realUsers} />}
 

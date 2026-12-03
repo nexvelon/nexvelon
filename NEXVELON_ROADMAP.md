@@ -162,6 +162,17 @@ Each line is scoped to a single Claude Code paste.
 
 ### P2 — polish / designed-but-deferred
 
+- **✅ PERM-FIX-1, the Users & Permissions page (fixed 2026-12-03).**
+  - **What was broken:** role Edit did nothing; every role read 0 users (an emptied mock list); invite
+    allowed only Admin and Sales Rep ("Coming in Session B"); Duplicate faked success; the header
+    "Audit log" button was dead; the Roles and Matrix tabs showed a static, mostly unenforced
+    78-permission catalog instead of the enforced matrix.
+  - **Now:** one role list (`lib/permissions/roles.ts`), and all 8 real roles are invitable. Lead
+    Technician, Dispatcher and Client Portal are listed honestly as names with no permissions of
+    their own. Counts come from `profiles.role`; Edit opens the audited Role Baselines editor; both
+    tabs read `role_permission_matrix`.
+  - **Next is SCOPE-1, data scoping.** The unused `roles` / `user_role_assignments` tables from the
+    earlier permissions design are still empty, and still to be adopted or retired.
 - **Permissions dimensions 2–10** *(the rest of `NEXVELON_PERMISSIONS_DESIGN.md`
   v0.11 — carried forward)*: data scopes, time-bounded grants (`expires_at`),
   request-admin-access workflow, approval delegation with value caps,

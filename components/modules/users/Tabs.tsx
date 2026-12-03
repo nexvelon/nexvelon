@@ -1,11 +1,11 @@
 "use client";
 import { businessDate, businessDateTime } from "@/lib/format";
 
-import { useMemo, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import {
   Activity,
   Check,
-  Copy,
+  Loader2,
   MoreHorizontal,
   Pencil,
   RefreshCw,
@@ -43,14 +43,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { users } from "@/lib/mock-data/users";
 import type { AuditEventWithProfile } from "@/lib/api/audit";
+import { ALL_ACTIONS, ALL_RESOURCES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/permissions";
+import { permKey } from "@/lib/permissions/admin-ui";
 import {
-  MODULE_ORDER,
-  PERMISSION_CATALOG,
-  ROLE_DEFAULT_PERMISSIONS,
-} from "@/lib/permissions-matrix";
-import { ROLE_LABELS } from "@/lib/permissions";
+  NAME_ONLY_ROLES,
+  REAL_ROLES,
+  aliasHoldersByRole,
+  countUsersByRole,
+} from "@/lib/permissions/roles";
+import { getRoleMatrixAction } from "@/app/(app)/users/role-permission-actions";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/components/auth/AuthProvider";
 import { normalizeDbRole } from "@/lib/auth/normalize-role";
@@ -64,16 +66,32 @@ import { GRANT_EDIT_DISCOUNT } from "@/lib/grants";
 import type { Role } from "@/lib/types";
 import type { DbProfile, DbProfileStatus } from "@/lib/types/database";
 
-const ROLES: Role[] = [
-  "Admin",
-  "SalesRep",
-  "ProjectManager",
-  "Technician",
-  "Subcontractor",
-  "Accountant",
-  "ViewOnly",
-  "Warehouse",
-];
+// PERM-FIX-1 — one role list for every tab (lib/permissions/roles.ts).
+const ROLES = REAL_ROLES;
+
+/** Every resource × action cell the enforced matrix can hold. */
+const TOTAL_CELLS = ALL_RESOURCES.length * ALL_ACTIONS.length;
+
+/** The ENFORCED role matrix (role_permission_matrix), loaded fresh each time a
+ *  tab that shows it opens, so it reflects edits made on Role Baselines. */
+function useRoleMatrix() {
+  const [matrix, setMatrix] = useState<Record<string, Set<string>> | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    const res = await getRoleMatrixAction();
+    if (!res.ok) {
+      setError(res.error);
+      return;
+    }
+    const m: Record<string, Set<string>> = {};
+    for (const r of ROLES) m[r] = new Set(res.data[r] ?? []);
+    setMatrix(m);
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return { matrix, error };
+}
 
 function initials(name: string): string {
   return name
@@ -88,7 +106,7 @@ function initials(name: string): string {
 // USERS
 // ────────────────────────────────────────────────────────────────────────────
 
-type StatusFilter = "all" | "Active" | "Invited" | "Suspended";
+type StatusFilter = "all" | "Active" | "Invited" | "Suspended" | "Terminated";
 
 const STATUS_PILL: Record<DbProfileStatus, { label: string; cls: string }> = {
   Active: { label: "Active", cls: "bg-emerald-50 text-emerald-700" },
@@ -176,6 +194,7 @@ export function UsersTab({ realUsers, grantsByUser, onInvite }: UsersTabProps) {
             <SelectItem value="Active">Active</SelectItem>
             <SelectItem value="Invited">Invited</SelectItem>
             <SelectItem value="Suspended">Suspended</SelectItem>
+            <SelectItem value="Terminated">Terminated</SelectItem>
           </SelectContent>
         </Select>
         <Button onClick={onInvite} className="ml-auto">
@@ -449,50 +468,79 @@ function UserRowActions({ profile }: { profile: DbProfile }) {
 // ROLES
 // ────────────────────────────────────────────────────────────────────────────
 
-export function RolesTab() {
+export function RolesTab({
+  realUsers,
+  onEdit,
+}: {
+  realUsers: DbProfile[];
+  /** Open this role in the Role Baselines editor (the real, audited editor). */
+  onEdit: (role: Role) => void;
+}) {
+  const { matrix, error } = useRoleMatrix();
+  const counts = useMemo(() => countUsersByRole(realUsers), [realUsers]);
+  const aliases = useMemo(() => aliasHoldersByRole(realUsers), [realUsers]);
+
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-      {ROLES.map((r) => {
-        const granted = ROLE_DEFAULT_PERMISSIONS[r].size;
-        const total = PERMISSION_CATALOG.length;
-        const userCount = users.filter((u) => u.role === r).length;
-        return (
-          <Card key={r} className="border-t-2 border-t-[#C9A24B] p-4 shadow-sm transition-shadow hover:shadow-md">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-brand-navy font-serif text-base">
-                  {ROLE_LABELS[r]}
-                </h3>
-                <p className="text-muted-foreground text-[11px]">
-                  {userCount} {userCount === 1 ? "user" : "users"} assigned
+    <div className="space-y-4">
+      {error && <p className="text-sm text-red-700">Couldn&rsquo;t load the permission matrix: {error}</p>}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {ROLES.map((r) => {
+          const granted = matrix?.[r]?.size ?? null;
+          const userCount = counts[r];
+          return (
+            <Card key={r} className="border-t-2 border-t-[#C9A24B] p-4 shadow-sm transition-shadow hover:shadow-md">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h3 className="text-brand-navy font-serif text-base">{ROLE_LABELS[r]}</h3>
+                  <p className="text-muted-foreground text-[11px]">
+                    {userCount} {userCount === 1 ? "user" : "users"} assigned
+                    {aliases[r]?.map((a) => ` (incl. ${a.count} ${a.label})`).join("")}
+                  </p>
+                </div>
+                <Shield className="text-brand-gold h-4 w-4" />
+              </div>
+              <p className="text-muted-foreground mt-2 text-[11px]">{ROLE_DESCRIPTIONS[r]}</p>
+              <div className="mt-3">
+                <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
+                  <div
+                    className="bg-brand-gold h-full"
+                    style={{ width: `${granted === null ? 0 : (granted / TOTAL_CELLS) * 100}%` }}
+                  />
+                </div>
+                <p className="text-muted-foreground mt-1 text-[11px] tabular-nums">
+                  {granted === null ? (
+                    <span className="inline-flex items-center gap-1">
+                      <Loader2 className="h-3 w-3 animate-spin" /> Loading permissions…
+                    </span>
+                  ) : (
+                    `${granted} of ${TOTAL_CELLS} permissions granted`
+                  )}
                 </p>
               </div>
-              <Shield className="text-brand-gold h-4 w-4" />
-            </div>
-            <div className="mt-3">
-              <div className="bg-muted h-2 w-full overflow-hidden rounded-full">
-                <div
-                  className="bg-brand-gold h-full"
-                  style={{ width: `${(granted / total) * 100}%` }}
-                />
+              <div className="mt-3 flex items-center gap-2">
+                <Button size="xs" variant="outline" onClick={() => onEdit(r)}>
+                  <Pencil className="mr-1 h-3 w-3" />
+                  Edit
+                </Button>
               </div>
-              <p className="text-muted-foreground mt-1 text-[11px] tabular-nums">
-                {granted} / {total} permissions enabled
-              </p>
-            </div>
-            <div className="mt-3 flex items-center gap-2">
-              <Button size="xs" variant="outline" onClick={() => toast.info(`Editing ${ROLE_LABELS[r]}…`)}>
-                <Pencil className="mr-1 h-3 w-3" />
-                Edit
-              </Button>
-              <Button size="xs" variant="ghost" onClick={() => toast.success(`Cloned ${ROLE_LABELS[r]}`)}>
-                <Copy className="mr-1 h-3 w-3" />
-                Duplicate
-              </Button>
-            </div>
-          </Card>
-        );
-      })}
+            </Card>
+          );
+        })}
+      </div>
+      <Card className="bg-card p-4 shadow-sm">
+        <h3 className="text-brand-navy font-serif text-sm">Role names without permissions of their own</h3>
+        <p className="text-muted-foreground mt-1 text-[11px]">
+          These exist in the database but aren&rsquo;t separate roles yet, so they can&rsquo;t be invited.
+        </p>
+        <ul className="mt-2 space-y-1 text-xs">
+          {NAME_ONLY_ROLES.map((a) => (
+            <li key={a.value}>
+              <span className="font-medium">{a.label}</span>
+              <span className="text-muted-foreground"> · {a.missing}</span>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </div>
   );
 }
@@ -501,9 +549,25 @@ export function RolesTab() {
 // PERMISSIONS MATRIX
 // ────────────────────────────────────────────────────────────────────────────
 
-export function PermissionsMatrixTab() {
+// PERM-FIX-1 — the ENFORCED matrix (role_permission_matrix) for every role side by
+// side, read-only. It used to render a static catalog of 78 mostly unenforced
+// permissions, which didn't match what the app checks. Editing happens on Role
+// Baselines (one role at a time, audited).
+export function PermissionsMatrixTab({ onEdit }: { onEdit: (role: Role) => void }) {
+  const { matrix, error } = useRoleMatrix();
+  if (error) return <p className="text-sm text-red-700">Couldn&rsquo;t load the permission matrix: {error}</p>;
+  if (!matrix) {
+    return (
+      <p className="text-muted-foreground flex items-center gap-2 p-6 text-sm">
+        <Loader2 className="h-4 w-4 animate-spin" /> Loading…
+      </p>
+    );
+  }
   return (
     <Card className="bg-card overflow-hidden p-0 shadow-sm">
+      <p className="text-muted-foreground border-b border-[var(--border)] px-3 py-2 text-[11px]">
+        What each role is allowed, exactly as the app enforces it. To change a role, use Edit (it opens Role Baselines).
+      </p>
       <div className="overflow-auto">
         <table className="min-w-full text-xs">
           <thead>
@@ -511,31 +575,27 @@ export function PermissionsMatrixTab() {
               <th className="bg-card sticky left-0 top-0 z-10 border-r border-b border-[var(--border)] px-3 py-2 text-left text-[10px] uppercase tracking-wider text-muted-foreground">
                 Role
               </th>
-              {MODULE_ORDER.map((module) => {
-                const modulePerms = PERMISSION_CATALOG.filter((p) => p.module === module);
-                return (
-                  <th
-                    key={module}
-                    colSpan={modulePerms.length}
-                    className="border-l border-r border-b border-[var(--border)] px-2 py-1 text-center"
-                  >
-                    <span className="font-serif text-[11px] text-brand-navy">{module}</span>
-                  </th>
-                );
-              })}
+              {ALL_RESOURCES.map((resource) => (
+                <th
+                  key={resource}
+                  colSpan={ALL_ACTIONS.length}
+                  className="border-l border-r border-b border-[var(--border)] px-2 py-1 text-center"
+                >
+                  <span className="font-serif text-[11px] text-brand-navy">{resource}</span>
+                </th>
+              ))}
             </tr>
             <tr className="bg-muted/30">
               <th className="bg-card sticky left-0 z-10 border-r border-b border-[var(--border)] px-3 py-2"></th>
-              {MODULE_ORDER.flatMap((module) =>
-                PERMISSION_CATALOG.filter((p) => p.module === module).map((p) => (
+              {ALL_RESOURCES.flatMap((resource) =>
+                ALL_ACTIONS.map((action) => (
                   <th
-                    key={p.id}
+                    key={permKey(resource, action)}
                     className="border-l border-b border-[var(--border)] px-2 py-1 text-left text-[9px] font-medium text-muted-foreground"
-                    style={{ writingMode: "vertical-rl" as const, height: 100 }}
-                    title={p.description}
+                    style={{ writingMode: "vertical-rl" as const, height: 90 }}
+                    title={permKey(resource, action)}
                   >
-                    {p.label}
-                    {p.enforced && <span className="text-brand-gold">·live</span>}
+                    {action}
                   </th>
                 ))
               )}
@@ -543,32 +603,33 @@ export function PermissionsMatrixTab() {
           </thead>
           <tbody>
             {ROLES.map((r) => {
-              const grants = ROLE_DEFAULT_PERMISSIONS[r];
+              const grants = matrix[r] ?? new Set<string>();
               return (
                 <tr key={r}>
                   <td className="bg-card sticky left-0 z-10 border-r border-b border-[var(--border)] px-3 py-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-brand-navy font-serif text-xs font-semibold">
-                        {ROLE_LABELS[r]}
-                      </span>
+                      <span className="text-brand-navy font-serif text-xs font-semibold">{ROLE_LABELS[r]}</span>
+                      <button type="button" className="text-brand-gold text-[10px] hover:underline" onClick={() => onEdit(r)}>
+                        Edit
+                      </button>
                     </div>
                   </td>
-                  {MODULE_ORDER.flatMap((module) =>
-                    PERMISSION_CATALOG.filter((p) => p.module === module).map((p) => (
-                      <td
-                        key={`${r}-${p.id}`}
-                        className={cn(
-                          "border-l border-b border-[var(--border)] px-2 py-2 text-center",
-                          grants.has(p.id) && "bg-brand-gold/8"
-                        )}
-                      >
-                        {grants.has(p.id) ? (
-                          <Check className="text-brand-gold mx-auto h-3 w-3" />
-                        ) : (
-                          <X className="text-muted-foreground/40 mx-auto h-3 w-3" />
-                        )}
-                      </td>
-                    ))
+                  {ALL_RESOURCES.flatMap((resource) =>
+                    ALL_ACTIONS.map((action) => {
+                      const has = grants.has(permKey(resource, action));
+                      return (
+                        <td
+                          key={`${r}-${resource}-${action}`}
+                          className={cn("border-l border-b border-[var(--border)] px-2 py-2 text-center", has && "bg-brand-gold/8")}
+                        >
+                          {has ? (
+                            <Check className="text-brand-gold mx-auto h-3 w-3" />
+                          ) : (
+                            <X className="text-muted-foreground/40 mx-auto h-3 w-3" />
+                          )}
+                        </td>
+                      );
+                    })
                   )}
                 </tr>
               );

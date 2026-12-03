@@ -116,6 +116,29 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Users & Permissions — roles can be edited and every real role can be invited (PERM-FIX-1)
+
+- **Edit on a role card now opens that role's permissions** (the Role Baselines
+  editor, already open on the right role). Changes save straight away, apply to
+  everyone with that role, and are recorded in the permission audit.
+- **Each role shows how many people actually hold it.** It used to say 0 for every
+  role. Someone with Lead Technician is counted under Technician, and Dispatcher
+  under Project Manager, because those are the permissions they get, and the card
+  says so.
+- **You can invite any of the 8 roles:** Admin, Sales Rep, Project Manager,
+  Technician, Subcontractor, Accountant, View Only and Warehouse. "Coming in
+  Session B" is gone. Lead Technician, Dispatcher and Client Portal aren't offered,
+  because they don't have permissions of their own yet; the Roles tab lists them
+  and explains what each would get.
+- **The Roles and Permissions Matrix tabs now show the permissions the app
+  actually enforces** (e.g. Project Manager: 26 of 121), not a longer list that
+  was mostly for display. The matrix has an Edit link per role.
+- **Removed: the "Duplicate" button on role cards.** It said "Cloned" but never
+  created anything; custom roles aren't supported.
+- **The "Audit log" button at the top now opens the Activity Log tab**, the
+  Users tab can filter to Terminated users, and the header's "active" count no
+  longer includes people who haven't accepted their invitation yet.
+
 ### Devices — each type now shows what it connects to and what it needs (DEVREG-1C)
 
 - A device's page now shows, from Riser Studio's catalog:
