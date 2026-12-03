@@ -13,6 +13,7 @@ import { setGrant } from "@/lib/api/user-grants";
 import { writeAuditLog } from "@/lib/auth/audit";
 import { getRequestInfo } from "@/lib/auth/request-info";
 import type { DbRole } from "@/lib/types/database";
+import { isInvitableRole } from "@/lib/permissions/roles";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -25,7 +26,8 @@ export type ActionResult<T = unknown> =
 // ----------------------------------------------------------------------------
 // Invite
 
-const ALLOWED_INVITE_ROLES: DbRole[] = ["Admin", "SalesRep"];
+// PERM-FIX-1 — the invitable roles come from the ONE role list the invite dialog
+// also renders (lib/permissions/roles.ts): every role with its own permissions.
 
 export interface InviteUserInput {
   email: string;
@@ -53,10 +55,10 @@ export async function inviteUserAction(
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
     return { ok: false, error: "That email doesn't look right." };
   }
-  if (!ALLOWED_INVITE_ROLES.includes(input.role)) {
+  if (!isInvitableRole(input.role)) {
     return {
       ok: false,
-      error: "Only Admin and SalesRep can be invited from the UI right now.",
+      error: "That role has no permissions of its own, so it can't be invited. Choose one of the listed roles.",
     };
   }
 

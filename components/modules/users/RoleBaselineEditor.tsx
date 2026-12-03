@@ -32,11 +32,23 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-export function RoleBaselineEditor() {
+export function RoleBaselineEditor({
+  role: controlledRole,
+  onRoleChange,
+}: {
+  /** PERM-FIX-1 — the role to open (set by a role card's Edit). */
+  role?: Role;
+  onRoleChange?: (role: Role) => void;
+} = {}) {
   const { user } = useAuth();
   const isAdmin = user?.role === "Admin";
   const [matrix, setMatrix] = useState<Record<string, Set<string>> | null>(null);
-  const [role, setRole] = useState<Role>("Warehouse");
+  const [localRole, setLocalRole] = useState<Role>("Admin");
+  const role = controlledRole ?? localRole;
+  const setRole = (r: Role) => {
+    setLocalRole(r);
+    onRoleChange?.(r);
+  };
   const [pending, startTransition] = useTransition();
   const [loading, setLoading] = useState(true);
 
