@@ -18,7 +18,7 @@
 --     no site is a client-level person, visible with its client.
 --
 -- WHAT THIS MODIFIES (existing tables with rows: reviewed and approved by Jay before applying):
---   • The authenticated RLS policies on 50 tables: dropped and replaced by scoped ones with
+--   • The authenticated RLS policies on 51 tables: dropped and replaced by scoped ones with
 --     the SAME command set each table had (no table gains a command it didn't have).
 --     activity_log: only its SELECT policy is replaced; its INSERT policy is kept.
 --     The inert anon policies on client_invitations are left alone (SEC-3 removed anon's grant).
