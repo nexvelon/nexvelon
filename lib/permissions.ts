@@ -87,7 +87,10 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
         p.resource !== "settings" &&
         p.resource !== "financials"
     ),
-    ...crud(["quotes", "clients"]),
+    ...crud(["quotes"]),
+    // SCOPE-1 — Sales Reps edit the clients they can see (through their assigned
+    // sites) but can't CREATE clients or sites: an Admin creates and assigns them.
+    { resource: "clients", action: "edit" },
     { resource: "projects", action: "view" },
     { resource: "inventory", action: "view" },
     // Sales Reps explicitly cannot see inventory cost columns.
@@ -100,7 +103,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     // SUB-1 — PMs create + edit subcontractors (view comes from viewAll);
     // deletion stays Admin-only (crud excludes delete).
     ...crud(["projects", "scheduling", "quotes", "subcontractors"]),
-    { resource: "quotes", action: "approve" },
+    // SCOPE-1 — quote approval is Admin-only (Jay's rule); PMs no longer approve.
     { resource: "quotes", action: "convert" },
     { resource: "quotes", action: "viewMargin" },
     { resource: "quotes", action: "viewInternal" },

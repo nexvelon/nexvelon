@@ -5,6 +5,8 @@ import { Edit3, Plus, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import type { DbClient, DbContact, DbSite } from "@/lib/types/database";
 import { ContactsCard } from "./ContactsPane";
+import { Can } from "@/lib/role-context";
+import { NoCreateReason } from "@/components/scope/NoCreateReason";
 
 export function SitesPane({
   sites,
@@ -31,18 +33,20 @@ export function SitesPane({
       <div className="lg:col-span-2 space-y-3">
         <div className="flex items-center justify-between">
           <p className="nx-eyebrow">Sites</p>
-          <button
-            type="button"
-            onClick={onAddSite}
-            className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1 text-[10px] font-medium hover:bg-muted/40"
-            style={{
-              borderColor: "var(--brand-border)",
-              color: "var(--brand-text)",
-            }}
-          >
-            <Plus className="h-3 w-3" />
-            Add site
-          </button>
+          <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+            <button
+              type="button"
+              onClick={onAddSite}
+              className="inline-flex items-center gap-1 rounded-md border bg-card px-2.5 py-1 text-[10px] font-medium hover:bg-muted/40"
+              style={{
+                borderColor: "var(--brand-border)",
+                color: "var(--brand-text)",
+              }}
+            >
+              <Plus className="h-3 w-3" />
+              Add site
+            </button>
+          </Can>
         </div>
         {sites.length === 0 ? (
           <Card

@@ -6,9 +6,24 @@
 // form might need (e.g., account-manager picker pre-load).
 
 import { NewClientPageClient } from "./NewClientPageClient";
+import { can } from "@/lib/permissions/resolve";
+import { NO_CREATE_REASON } from "@/components/scope/NoCreateReason";
 
 export const dynamic = "force-dynamic";
 
-export default function NewClientPage() {
+export default async function NewClientPage() {
+  // SCOPE-1 — only Admins create clients; say so instead of a form that would fail.
+  if (!(await can("clients", "create"))) return <CreateDenied />;
   return <NewClientPageClient />;
+}
+
+function CreateDenied() {
+  return (
+    <div className="bg-card mx-auto mt-10 max-w-md rounded-md border border-[var(--border)] p-6 text-center text-sm">
+      <p className="font-medium">{NO_CREATE_REASON}</p>
+      <p className="text-muted-foreground mt-2 text-xs">
+        Ask an Admin to add it and assign you its sites.
+      </p>
+    </div>
+  );
 }

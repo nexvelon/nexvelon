@@ -147,7 +147,7 @@ function profile(id: string, role: string, over: Record<string, unknown> = {}) {
   return { id, email: `${id}@nexvelon.test`, first_name: id, last_name: null, display_name: null, role, status: "Active", ...over };
 }
 
-function schedule(over: Record<string, unknown> = {}, report: Record<string, unknown> = {}, recipients = ["admin", "acct"]) {
+function schedule(over: Record<string, unknown> = {}, report: Record<string, unknown> = {}, recipients = ["admin", "admin2"]) {
   return {
     id: "sch-1",
     saved_report_id: "sr-1",
@@ -173,7 +173,7 @@ function schedule(over: Record<string, unknown> = {}, report: Record<string, unk
 
 beforeEach(() => {
   h.schedules = [schedule()];
-  h.profiles = [profile("admin", "Admin"), profile("acct", "Accountant"), profile("rep", "SalesRep"), profile("viewer", "ViewOnly")];
+  h.profiles = [profile("admin", "Admin"), profile("admin2", "Admin"), profile("acct", "Accountant"), profile("rep", "SalesRep"), profile("viewer", "ViewOnly")];
   h.overrides = [];
   h.overridesError = null;
   h.runs = [];
@@ -254,38 +254,56 @@ describe("scheduled delivery — permissions at generation (2e)", () => {
   });
 
   it("an owner without reports:create can only send to themselves", async () => {
-    h.schedules = [schedule({}, { owner_id: "acct", report_key: "ar-aging", params: {} }, ["acct", "admin"])];
+    h.overrides = [{ user_id: "admin", resource: "reports", action: "create", state: "denied" }];
+    h.schedules = [schedule({}, { report_key: "ar-aging", params: {} }, ["admin", "admin2"])];
     await runScheduledReports(client(), { asOf: "2026-10-01" });
-    expect(h.emails.map((e) => e.to)).toEqual(["acct@nexvelon.test"]);
-    expect(h.deliveries.find((d) => d.user_id === "admin")?.reason).toMatch(/reports:create/);
+    expect(h.emails.map((e) => e.to)).toEqual(["admin@nexvelon.test"]);
+    expect(h.deliveries.find((d) => d.user_id === "admin2")?.reason).toMatch(/reports:create/);
+  });
+});
+
+describe("scheduled delivery — SCOPE-1 (Admin-only)", () => {
+  it("a site-scoped recipient is skipped with the reason recorded, never sent the whole business", async () => {
+    h.schedules = [schedule({}, { report_key: "ar-aging", params: {} }, ["admin", "acct"])];
+    await runScheduledReports(client(), { asOf: "2026-10-01" });
+    expect(h.emails.map((e) => e.to)).toEqual(["admin@nexvelon.test"]);
+    expect(h.deliveries.find((d) => d.user_id === "acct")).toMatchObject({
+      status: "skipped",
+      reason: expect.stringMatching(/assigned sites/),
+    });
+  });
+
+  it("a schedule owned by a non-Admin is paused and generates nothing", async () => {
+    h.schedules = [schedule({}, { owner_id: "acct", report_key: "ar-aging", params: {} }, ["acct"])];
+    const r = await runScheduledReports(client(), { asOf: "2026-10-01" });
+    expect(h.emails).toEqual([]);
+    expect(r.failed).toBe(1);
+    expect(h.scheduleUpdates[0]).toMatchObject({ active: false, paused_reason: expect.stringMatching(/only an Admin can own one/) });
   });
 });
 
 describe("scheduled delivery — SEC-1 in the emailed file", () => {
   it("an unpermitted recipient's copy has no cost values; a permitted one does", async () => {
-    h.schedules = [schedule({}, { report_key: "inventory-valuation", params: {} }, ["admin", "viewer"])];
+    h.overrides = [{ user_id: "admin2", resource: "inventory", action: "viewCost", state: "denied" }];
+    h.schedules = [schedule({}, { report_key: "inventory-valuation", params: {} }, ["admin", "admin2"])];
     await runScheduledReports(client(), { asOf: "2026-10-01" });
     const adminCopy = h.emails.find((e) => e.to === "admin@nexvelon.test")!;
-    const viewerCopy = h.emails.find((e) => e.to === "viewer@nexvelon.test")!;
+    const noCostCopy = h.emails.find((e) => e.to === "admin2@nexvelon.test")!;
     expect(adminCopy.attachment).toContain("12,345.67");
-    expect(viewerCopy.attachment).not.toContain("12,345.67");
-    expect(viewerCopy.attachment).not.toContain("12345.67");
-    expect(viewerCopy.attachment).toContain("Cameras"); // the row is there; only cost is blank
-    expect(viewerCopy.text).toMatch(/cost fields are blank/);
+    expect(noCostCopy.attachment).not.toContain("12,345.67");
+    expect(noCostCopy.attachment).not.toContain("12345.67");
+    expect(noCostCopy.attachment).toContain("Cameras"); // the row is there; only cost is blank
+    expect(noCostCopy.text).toMatch(/cost fields are blank/);
     // one email per person — never a shared recipient list
     expect(h.emails.every((e) => !e.to.includes(","))).toBe(true);
   });
 
   it("an owner can't broadcast a cost field they can't see themselves", async () => {
-    h.profiles.push(profile("wh", "Warehouse"));
-    // A ViewOnly owner (no viewCost) sending to themselves + an override granting reports:create.
-    h.overrides = [{ user_id: "viewer", resource: "reports", action: "create", state: "granted" }];
-    h.schedules = [schedule({}, { owner_id: "viewer", report_key: "inventory-valuation", params: {} }, ["viewer", "wh"])];
+    h.overrides = [{ user_id: "admin2", resource: "inventory", action: "viewCost", state: "denied" }];
+    h.schedules = [schedule({}, { owner_id: "admin2", report_key: "inventory-valuation", params: {} }, ["admin2", "admin"])];
     await runScheduledReports(client(), { asOf: "2026-10-01" });
-    // reports:create isn't in ViewOnly's role matrix, so the grant alone can't widen
-    // distribution — only the owner receives, and without cost.
-    expect(h.emails.map((e) => e.to)).toEqual(["viewer@nexvelon.test"]);
-    expect(h.emails[0].attachment).not.toContain("12,345.67");
+    expect(h.emails.map((e) => e.to).sort()).toEqual(["admin2@nexvelon.test", "admin@nexvelon.test"]);
+    for (const e of h.emails) expect(e.attachment).not.toContain("12,345.67");
   });
 });
 
@@ -300,7 +318,7 @@ describe("scheduled delivery — failure + empty", () => {
   });
 
   it("a failed email is recorded per recipient, and an all-failed run is a failure", async () => {
-    h.emailFails = new Set(["admin@nexvelon.test", "acct@nexvelon.test"]);
+    h.emailFails = new Set(["admin@nexvelon.test", "admin2@nexvelon.test"]);
     await runScheduledReports(client(), { asOf: "2026-10-01" });
     expect(h.deliveries.filter((d) => d.status === "failed")).toHaveLength(2);
     expect(h.runs[0]).toMatchObject({ status: "failed", error: "Every email failed to send." });

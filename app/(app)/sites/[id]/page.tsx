@@ -14,6 +14,7 @@ import { FolderTreeAttachments } from "@/components/modules/attachments/FolderTr
 import { ActivitySection } from "@/components/activity/ActivityTimeline";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { hasPermission } from "@/lib/permissions";
+import { SiteAccessSection } from "@/components/scope/SiteAccessSection";
 
 export const dynamic = "force-dynamic";
 
@@ -56,6 +57,8 @@ export default async function SiteDetailPage({
         lens="site"
         canEdit={canEditFolders}
       />
+      {/* SCOPE-1 — Admin-only: who can see this site. */}
+      {me?.role === "Admin" && me.status === "Active" && <SiteAccessSection siteId={site.id} />}
       <ActivitySection entityType="site" entityId={site.id} />
     </div>
   );

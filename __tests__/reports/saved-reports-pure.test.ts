@@ -10,6 +10,8 @@ import {
   fieldGatesFor,
   planDelivery,
   intersectGates,
+  seesEverything,
+  SKIP_REASON_TEXT,
   type Principal,
 } from "@/lib/reports/access";
 import { buildGrantedMatrix } from "@/lib/permissions/seed-matrix";
@@ -158,13 +160,15 @@ describe("2e — who may receive what", () => {
   const admin = person("Admin");
 
   it("an Admin's WIP report is not sent to someone who couldn't run it", () => {
-    const rep = person("SalesRep"); // no financials at all
-    const acct = person("Accountant"); // financials:edit
-    const plan = planDelivery({ owner: admin, recipients: [rep, acct], reportKey: "wip" });
+    // SCOPE-1: only Admins receive scheduled reports, so "couldn't run it" is an
+    // Admin whose financials were denied by override.
+    const noFin = person("Admin", { id: "admin-nofin", name: "No financials" }, { deny: ["financials:edit", "financials:view"] });
+    const other = person("Admin", { id: "admin-2", name: "Other admin" });
+    const plan = planDelivery({ owner: admin, recipients: [noFin, other], reportKey: "wip" });
     expect(plan.ownerOk).toBe(true);
-    expect(plan.recipients.map((r) => [r.principal.role, r.allowed, r.reason])).toEqual([
-      ["SalesRep", false, "no_permission"],
-      ["Accountant", true, undefined],
+    expect(plan.recipients.map((r) => [r.principal.id, r.allowed, r.reason])).toEqual([
+      ["admin-nofin", false, "no_permission"],
+      ["admin-2", true, undefined],
     ]);
   });
 
@@ -193,30 +197,65 @@ describe("2e — who may receive what", () => {
   });
 
   it("only owners with reports:create may send to other people; anyone may send to themselves", () => {
-    const acct = person("Accountant");
-    const other = person("Accountant", { id: "acct-2", name: "Other" });
-    const plan = planDelivery({ owner: acct, recipients: [acct, other], reportKey: "ar-aging" });
+    const owner = person("Admin", {}, { deny: ["reports:create"] });
+    const other = person("Admin", { id: "admin-2", name: "Other" });
+    const plan = planDelivery({ owner, recipients: [owner, other], reportKey: "ar-aging" });
     expect(plan.recipients.map((r) => [r.principal.id, r.allowed, r.reason])).toEqual([
-      ["Accountant-1", true, undefined],
-      ["acct-2", false, "owner_cannot_distribute"],
+      ["Admin-1", true, undefined],
+      ["admin-2", false, "owner_cannot_distribute"],
     ]);
   });
 
   it("inactive recipients and recipients with no email are skipped, others still receive", () => {
     const plan = planDelivery({
       owner: admin,
-      recipients: [person("Accountant", { status: "Terminated" }), person("Accountant", { id: "a2", email: null }), person("Accountant", { id: "a3" })],
+      recipients: [
+        person("Admin", { id: "a1", status: "Terminated" }),
+        person("Admin", { id: "a2", email: null }),
+        person("Admin", { id: "a3" }),
+      ],
       reportKey: "ar-aging",
     });
     expect(plan.recipients.map((r) => r.reason ?? "ok")).toEqual(["inactive", "no_email", "ok"]);
   });
 
   it("field gates are the intersection of owner and recipient (SEC-1)", () => {
-    const viewOnly = person("ViewOnly"); // inventory:view, no viewCost
-    const plan = planDelivery({ owner: admin, recipients: [viewOnly], reportKey: "inventory-valuation" });
+    const noCost = person("Admin", { id: "admin-nocost" }, { deny: ["inventory:viewCost"] });
+    const plan = planDelivery({ owner: admin, recipients: [noCost], reportKey: "inventory-valuation" });
     expect(plan.recipients[0].allowed).toBe(true);
     expect(plan.recipients[0].gates.inventoryCost).toBe(false);
     // …and an owner can't broadcast a field they can't see themselves.
-    expect(intersectGates(fieldGatesFor(viewOnly), fieldGatesFor(admin)).inventoryCost).toBe(false);
+    const viaOwner = planDelivery({ owner: noCost, recipients: [admin], reportKey: "inventory-valuation" });
+    expect(viaOwner.recipients[0].gates.inventoryCost).toBe(false);
+    expect(intersectGates(fieldGatesFor(person("ViewOnly")), fieldGatesFor(admin)).inventoryCost).toBe(false);
+  });
+});
+
+describe("SCOPE-1 — scheduled reports are Admin-only", () => {
+  const admin = person("Admin");
+
+  it("a site-scoped recipient is skipped with the reason, even though they could run the report", () => {
+    const acct = person("Accountant");
+    expect(canRunReport(acct, "ar-aging")).toBe(true);
+    const plan = planDelivery({ owner: admin, recipients: [acct, admin], reportKey: "ar-aging" });
+    expect(plan.recipients.map((r) => [r.principal.role, r.allowed, r.reason])).toEqual([
+      ["Accountant", false, "site_scoped"],
+      ["Admin", true, undefined],
+    ]);
+    expect(SKIP_REASON_TEXT.site_scoped).toMatch(/assigned sites/);
+  });
+
+  it("a non-Admin owner is paused, nothing is generated, and the reason says why", () => {
+    const acct = person("Accountant");
+    const plan = planDelivery({ owner: acct, recipients: [acct], reportKey: "ar-aging" });
+    expect(plan.ownerOk).toBe(false);
+    expect(plan.ownerReason).toMatch(/only an Admin can own one/);
+    expect(plan.recipients).toEqual([]);
+  });
+
+  it("a suspended Admin doesn't count as seeing everything", () => {
+    expect(seesEverything(admin)).toBe(true);
+    expect(seesEverything(person("Admin", { status: "Suspended" }))).toBe(false);
+    expect(seesEverything(person("ProjectManager"))).toBe(false);
   });
 });
