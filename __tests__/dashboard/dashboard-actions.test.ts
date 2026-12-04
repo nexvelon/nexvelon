@@ -11,6 +11,9 @@ const h = vi.hoisted(() => ({
   lastTiers: null as Record<string, boolean> | null,
 }));
 
+// DASH-1 — these tests are about the financial permission gates, which apply at
+// company-wide breadth; own-figures breadth is covered in dash1-own-figures.test.ts.
+vi.mock("@/lib/dashboard/breadth-server", () => ({ getDashboardBreadth: async () => ({ kind: "company" }) }));
 vi.mock("@/lib/api/dashboard", () => ({
   getDashboardKpis: vi.fn(async (input: { tiers: Record<string, boolean> }) => {
     h.lastTiers = input.tiers;

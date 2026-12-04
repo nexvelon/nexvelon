@@ -188,6 +188,19 @@ Each line is scoped to a single Claude Code paste.
     shown as granted, role rows show their reach, and a redundant person is flagged. Search covers
     both groups. It is built from the shared picker parts (`components/pickers/PickerParts.tsx`),
     which the quote recipient picker now uses too. No schema change.
+  - **✅ DASH-1 (2026-12-04):** the dashboard shows each person their own figures. A figure counts
+    records they own, inside SCOPE-1's site scope:
+    - quotes by `owner_id`;
+    - projects by `pm_user_id` or `created_by`;
+    - activity by actor;
+    - alerts by their own projects.
+    One resolver (`lib/dashboard/breadth*.ts`) decides breadth from `dashboard:viewAll`, which only
+    Admin holds by default and Jay sets per role or per person. Company-wide widgets are hidden at
+    own breadth, never zeroed. No schema change.
+    - **Follow-ups:**
+      - service contracts and invoices record only a creator, not an owner;
+      - widening breadth for a particular project isn't possible (role or person only);
+      - technician utilization at own breadth (a tech's own bookings) isn't built; the widget is hidden.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

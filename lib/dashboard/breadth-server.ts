@@ -1,0 +1,16 @@
+import "server-only";
+import { cache } from "react";
+import { getCurrentAuth } from "@/lib/permissions/resolve";
+import { decideBreadth, type DashboardBreadth } from "@/lib/dashboard/breadth";
+
+/** The signed-in person's dashboard breadth, resolved once per request. null = signed out. */
+export const getDashboardBreadth = cache(async (): Promise<DashboardBreadth | null> => {
+  const auth = await getCurrentAuth();
+  if (!auth.profile) return null;
+  return decideBreadth({
+    userId: auth.profile.id,
+    role: auth.profile.role,
+    status: auth.profile.status,
+    canViewAll: auth.can("dashboard", "viewAll"),
+  });
+});

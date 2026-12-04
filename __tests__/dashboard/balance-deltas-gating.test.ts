@@ -11,6 +11,9 @@ const h = vi.hoisted(() => ({
   requestedKeys: [] as string[],
 }));
 
+// DASH-1 — these tests are about the financial permission gates, which apply at
+// company-wide breadth; own-figures breadth is covered in dash1-own-figures.test.ts.
+vi.mock("@/lib/dashboard/breadth-server", () => ({ getDashboardBreadth: async () => ({ kind: "company" }) }));
 vi.mock("@/lib/auth/profile", () => ({ getCurrentProfile: async () => ({ id: "u1", role: h.role }) }));
 vi.mock("@/lib/permissions/resolve", () => ({ adaptDbRole: (r: string) => r }));
 vi.mock("@/lib/permissions", () => ({

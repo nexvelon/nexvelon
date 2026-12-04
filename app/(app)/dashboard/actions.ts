@@ -27,6 +27,8 @@ import { getCurrentProfile } from "@/lib/auth/profile";
 import { hasPermission } from "@/lib/permissions";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
 import { businessDateISO } from "@/lib/format";
+import { getDashboardBreadth } from "@/lib/dashboard/breadth-server";
+import { ownerOf } from "@/lib/dashboard/breadth";
 import {
   BALANCE_METRICS,
   getBalanceHistory,
@@ -52,14 +54,21 @@ export async function getDashboardKpisAction(input: {
     if (!hasPermission(role, "dashboard", "view")) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
+    // DASH-1 — own figures: company-wide financial totals are never computed
+    // (their tiles are hidden for this person); projects and quotes count only
+    // what they own.
+    const breadth = await getDashboardBreadth();
+    if (!breadth) return { ok: false, error: "You're not signed in." };
+    const own = breadth.kind === "own";
     const data = await getDashboardKpis({
       from: input.from,
       to: input.to,
       compareFrom: input.compareFrom,
       compareTo: input.compareTo,
+      owner: ownerOf(breadth),
       tiers: {
-        financialView: hasPermission(role, "financials", "view"),
-        financialEdit: hasPermission(role, "financials", "edit"),
+        financialView: !own && hasPermission(role, "financials", "view"),
+        financialEdit: !own && hasPermission(role, "financials", "edit"),
         projects: hasPermission(role, "projects", "view"),
         quotes: hasPermission(role, "quotes", "view"),
       },
@@ -107,6 +116,10 @@ export async function getBalanceDeltasAction(input: {
     if (!hasPermission(role, "dashboard", "view")) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
+    // DASH-1 — balances are company-wide totals; at own figures there are none.
+    const breadth = await getDashboardBreadth();
+    if (!breadth) return { ok: false, error: "You're not signed in." };
+    if (breadth.kind === "own") return { ok: true, data: { deltas: {}, missingDays: 0, firstDate: null } };
     // Gate exactly like the live figures — only readable metrics are queried.
     const readable = BALANCE_METRICS.filter((m) => hasPermission(role, m.gate.resource, m.gate.action));
     const today = businessDateISO();
@@ -145,7 +158,10 @@ export async function getDashboardAlertsAction(): Promise<ActionResult<Dashboard
     if (!hasPermission(role, "dashboard", "view")) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
+    const breadth = await getDashboardBreadth();
+    if (!breadth) return { ok: false, error: "You're not signed in." };
     const data = await getDashboardAlerts({
+      owner: ownerOf(breadth),
       tiers: {
         subs: hasPermission(role, "subcontractors", "view"),
         projects: hasPermission(role, "projects", "view"),
@@ -169,7 +185,9 @@ export async function getRecentActivityAction(): Promise<
     if (!hasPermission(adaptRole(me.role), "dashboard", "view")) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
-    return { ok: true, data: await getRecentActivity({ limit: 15 }) };
+    const breadth = await getDashboardBreadth();
+    if (!breadth) return { ok: false, error: "You're not signed in." };
+    return { ok: true, data: await getRecentActivity({ limit: 15, owner: ownerOf(breadth) }) };
   } catch (e) {
     return fail(e);
   }
@@ -183,7 +201,9 @@ export async function getQuotesByStatusAction(): Promise<ActionResult<QuotesBySt
     if (!hasPermission(adaptRole(me.role), "quotes", "view")) {
       return { ok: false, error: "You don't have permission to view quotes." };
     }
-    return { ok: true, data: await getQuotesByStatus() };
+    const breadth = await getDashboardBreadth();
+    if (!breadth) return { ok: false, error: "You're not signed in." };
+    return { ok: true, data: await getQuotesByStatus(ownerOf(breadth)) };
   } catch (e) {
     return fail(e);
   }
@@ -191,11 +211,16 @@ export async function getQuotesByStatusAction(): Promise<ActionResult<QuotesBySt
 
 // ─── DASH-3 final panels ──────────────────────────────────────────────────────
 
-/** Guard a read behind a resource:action; returns null on OK, else the error. */
+/** Guard a read behind a resource:action; returns null on OK, else the error.
+ *  DASH-1 — these panels are company-wide (revenue trend, top clients, stock), so
+ *  they're refused at own-figures breadth; the page doesn't show them either. */
 async function gateOr(resource: "financials" | "inventory", action: "view"): Promise<string | null> {
   const me = await getCurrentProfile();
   if (!me) return "You're not signed in.";
   if (!hasPermission(adaptRole(me.role), resource, action)) return "Restricted.";
+  const breadth = await getDashboardBreadth();
+  if (!breadth) return "You're not signed in.";
+  if (breadth.kind === "own") return "Company-wide figures aren't on your dashboard.";
   return null;
 }
 

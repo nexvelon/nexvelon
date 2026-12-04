@@ -59,9 +59,11 @@ interface Props {
   /** Every widget this user may see — the pool for the "add back" menu. */
   visibleWidgetIds: WidgetId[];
   canManageOrg: boolean;
+  /** DASH-1 — set when the viewer sees only their own figures; says what that means. */
+  scopeNote?: string | null;
 }
 
-export function DashboardClient({ initialLayout, visibleWidgetIds, canManageOrg }: Props) {
+export function DashboardClient({ initialLayout, visibleWidgetIds, canManageOrg, scopeNote = null }: Props) {
   const { user } = useAuth();
   const router = useRouter();
   const isDesktop = useIsDesktop();
@@ -230,6 +232,16 @@ export function DashboardClient({ initialLayout, visibleWidgetIds, canManageOrg 
           </div>
         }
       />
+
+      {scopeNote && (
+        <p
+          role="note"
+          data-testid="dashboard-scope-note"
+          className="bg-card text-muted-foreground rounded-md border border-[var(--border)] px-3 py-2 text-xs"
+        >
+          {scopeNote}
+        </p>
+      )}
 
       {editable && editMode && (
         <div
