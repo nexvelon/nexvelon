@@ -11,7 +11,15 @@ export type Resource =
   | "financials"
   | "reports"
   | "users"
-  | "settings";
+  | "settings"
+  // NAV-1 — modules that used to borrow another module's permission now have
+  // their own, so a role can see Inventory without Vendors, Projects without
+  // Devices, and so on. Each governs that module's sidebar entry and pages.
+  | "devices"
+  | "vendors"
+  | "purchaseOrders"
+  | "rmas"
+  | "activity";
 
 export type Action =
   | "view"
@@ -43,6 +51,11 @@ export const ALL_RESOURCES: Resource[] = [
   "reports",
   "users",
   "settings",
+  "devices",
+  "vendors",
+  "purchaseOrders",
+  "rmas",
+  "activity",
 ];
 
 export const ALL_ACTIONS: Action[] = [
@@ -81,11 +94,23 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // Sales reps own quote drafting and client work, but never see margin or
   // internal-only notes, and never have financials visibility.
   SalesRep: [
+    // NAV-1 — Jay's Sales Rep baseline: no Devices, Vendors, Subcontractors,
+    // Purchase Orders, Returns/RMAs, Reports or Activity. (A baseline, editable
+    // per role from Users & Permissions — not a rule the sidebar knows about.)
     ...viewAll().filter(
       (p) =>
-        p.resource !== "users" &&
-        p.resource !== "settings" &&
-        p.resource !== "financials"
+        ![
+          "users",
+          "settings",
+          "financials",
+          "devices",
+          "vendors",
+          "subcontractors",
+          "purchaseOrders",
+          "rmas",
+          "reports",
+          "activity",
+        ].includes(p.resource)
     ),
     ...crud(["quotes"]),
     // SCOPE-1 — Sales Reps edit the clients they can see (through their assigned
@@ -121,6 +146,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "clients", action: "view" },
     // SUB-1 — read-only on the subcontractor roster (Technician has no viewAll).
     { resource: "subcontractors", action: "view" },
+    // NAV-1 — the modules a Technician reached before through projects/inventory.
+    { resource: "devices", action: "view" },
+    { resource: "vendors", action: "view" },
+    { resource: "purchaseOrders", action: "view" },
+    { resource: "rmas", action: "view" },
     // Technicians see only their own schedule (no scheduling.viewAll), and
     // cannot see inventory cost columns.
   ],
@@ -129,6 +159,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "dashboard", action: "view" },
     { resource: "scheduling", action: "view" },
     { resource: "projects", action: "view" },
+    // NAV-1 — Devices was reachable through projects:view.
+    { resource: "devices", action: "view" },
   ],
 
   // Accountants see everything for finance review (incl. margin & internal

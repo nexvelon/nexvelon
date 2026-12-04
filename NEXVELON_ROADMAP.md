@@ -201,6 +201,17 @@ Each line is scoped to a single Claude Code paste.
       - service contracts and invoices record only a creator, not an owner;
       - widening breadth for a particular project isn't possible (role or person only);
       - technician utilization at own breadth (a tech's own bookings) isn't built; the widget is hidden.
+  - **✅ NAV-1 (2026-12-04, migration 0142):**
+    - The sidebar and every module's pages are governed by the permission matrix
+      (`lib/nav/modules.ts` + `components/nav/ModuleGate.tsx`). Unpermitted modules are absent, and a
+      direct URL shows a named "no access" page.
+    - Devices, Vendors, Purchase Orders, RMAs and Activity got their own permission.
+    - Sales Rep lost Reports and Subcontractors view.
+    - **Follow-ups:**
+      - Sites and Service Contracts still share `clients`, and Invoices shares `financials`, so they
+        can't be hidden separately from Clients / Financials;
+      - the modules' server actions still check their old permission (e.g. a vendor action checks
+        inventory), so the page gate is the boundary for browsing, not for a crafted API call.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

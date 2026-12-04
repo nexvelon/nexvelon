@@ -116,6 +116,20 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Sidebar — modules you can't use are gone, not greyed out (NAV-1)
+
+- **The sidebar shows only the modules your role can use.** Modules you can't
+  use are no longer listed in grey; they're simply not there.
+- **Sales Reps no longer have** Devices, Vendors, Subcontractors, Purchase
+  Orders, Returns/RMAs, Reports or Activity. Every other role keeps what it had.
+- **Opening a module you can't use** (an old link or a typed address) shows "You
+  don't have access to <module>. Ask your administrator." instead of the module.
+- **Admins decide which modules each role sees,** in Users & Permissions → Role
+  Baselines (each module's **view** box). Devices, Vendors, Purchase Orders,
+  Returns/RMAs and Activity now each have their own box, so a role can have
+  Inventory without Vendors, for example. The sidebar follows on the next page
+  load. Admins always see every module.
+
 ### Dashboard — everyone except Admins sees their own numbers (DASH-1)
 
 - **Your dashboard now shows your own figures**, not the company's:
