@@ -3,7 +3,7 @@
 // OLD invariant (PERM-1..4): the DB matrix always equalled the static matrix.
 // NEW invariant (DES-1, role baselines are now EDITABLE): a FRESH seed —
 // generated from ROLE_PERMISSIONS incl. the 8th Warehouse role — equals the
-// static matrix for all 8 × 16 × 11 = 1408 triples. This proves the CODE and the
+// static matrix for all 8 × 17 × 11 = 1496 triples. This proves the CODE and the
 // SEED agree on a fresh install. Admin edits to role_permission_matrix then
 // LEGITIMATELY diverge from the static matrix (that's the feature) and are
 // audited; role-baseline-edit.test.ts covers that the resolver reflects edits
@@ -26,6 +26,8 @@ const RESOURCES: Resource[] = [
   "scheduling", "financials", "reports", "users", "settings",
   // NAV-1 (0142) — modules that now have their own permission.
   "devices", "vendors", "purchaseOrders", "rmas", "activity",
+  // SCOPE-2 (0143) — the records level (records:viewAll = "all on my sites").
+  "records",
 ];
 const ACTIONS: Action[] = [
   "view", "create", "edit", "delete", "approve", "convert",
@@ -36,12 +38,12 @@ const ACTIONS: Action[] = [
 // migration's INSERTs came from (so DB rows === this map by construction).
 const matrix = buildGrantedMatrix();
 
-describe("1408-triple parity: FRESH seed === static matrix (8 roles)", () => {
-  it("enumerates exactly 8 × 16 × 11 = 1408 triples", () => {
+describe("1496-triple parity: FRESH seed === static matrix (8 roles)", () => {
+  it("enumerates exactly 8 × 17 × 11 = 1496 triples", () => {
     expect(ROLES).toHaveLength(8);
-    expect(RESOURCES).toHaveLength(16);
+    expect(RESOURCES).toHaveLength(17);
     expect(ACTIONS).toHaveLength(11);
-    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(1408);
+    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(1496);
   });
 
   it("every (role, resource, action) decision is identical", () => {
@@ -63,11 +65,11 @@ describe("1408-triple parity: FRESH seed === static matrix (8 roles)", () => {
     // The granted count the seed must reproduce exactly (audit 2a). SCOPE-1 (0141)
     // removed SalesRep clients:create and ProjectManager quotes:approve: 206 → 204.
     // NAV-1 (0142) added 80 (five module permissions) and removed SalesRep
-    // reports:view + subcontractors:view: 204 → 282.
-    expect(granted).toBe(282);
+    // reports:view + subcontractors:view: 204 → 282. SCOPE-2 (0143) +11 Admin records → 293.
+    expect(granted).toBe(293);
   });
 
-  it("the seeded matrix's granted count also equals 282 (NAV-1)", () => {
+  it("the seeded matrix's granted count also equals 293 (SCOPE-2)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -76,6 +78,6 @@ describe("1408-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(282);
+    expect(dbGranted).toBe(293);
   });
 });

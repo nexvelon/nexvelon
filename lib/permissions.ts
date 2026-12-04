@@ -19,7 +19,11 @@ export type Resource =
   | "vendors"
   | "purchaseOrders"
   | "rmas"
-  | "activity";
+  | "activity"
+  // SCOPE-2 — not a module: the records level. records:viewAll = "all on my sites";
+  // without it a non-Admin sees only records they own or created (own only).
+  // Only Admin holds it by default; Jay grants it per role or per person.
+  | "records";
 
 export type Action =
   | "view"
@@ -56,6 +60,7 @@ export const ALL_RESOURCES: Resource[] = [
   "purchaseOrders",
   "rmas",
   "activity",
+  "records",
 ];
 
 export const ALL_ACTIONS: Action[] = [
@@ -79,7 +84,8 @@ function full(): Permission[] {
 }
 
 function viewAll(): Permission[] {
-  return ALL_RESOURCES.map((r) => ({ resource: r, action: "view" as const }));
+  // "records" is a level, not a module to view — viewAll() never grants it.
+  return ALL_RESOURCES.filter((r) => r !== "records").map((r) => ({ resource: r, action: "view" as const }));
 }
 
 function crud(resources: Resource[]): Permission[] {

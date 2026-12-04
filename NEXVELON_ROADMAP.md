@@ -212,6 +212,18 @@ Each line is scoped to a single Claude Code paste.
         can't be hidden separately from Clients / Financials;
       - the modules' server actions still check their old permission (e.g. a vendor action checks
         inventory), so the page gate is the boundary for browsing, not for a crafted API call.
+  - **✅ SCOPE-2 (2026-12-04, migration 0143):**
+    - Ownership is enforced in RLS on top of SCOPE-1's site scope.
+    - The level is `records:viewAll`: own only by default, and "all on my sites" per role or per
+      person.
+    - The dashboard uses the same level.
+    - The permission-override and grant tables are now Admin-write only.
+    - Design and Tables A/B: `docs/SCOPE2_OWNERSHIP.md`.
+    - **Follow-ups:**
+      - commissioning items have no owner (stopped; follow their run?);
+      - service contracts have no "sold by" owner (creator only);
+      - quotes keep no separate creator (a reassigned quote loses who drafted it);
+      - an own-only rep can't hand a quote to another rep (an Admin can).
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

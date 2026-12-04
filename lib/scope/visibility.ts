@@ -7,14 +7,22 @@
 // caused by scope must say so), never to filter — filtering is the database's job.
 //
 // Admin (Active) sees everything and has no scope.
+//
+// SCOPE-2 — and WHOSE records: at the "own only" level (the default for every
+// non-Admin) the database also limits each record type to the ones the user owns
+// or created (migration 0143). The level is records:viewAll — the same cell the
+// database reads in nx_sees_all_on_sites(), resolved here with the same matrix +
+// overrides, so the line on screen and the rows returned agree.
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/profile";
+import { getCurrentAuth } from "@/lib/permissions/resolve";
 
 export type MyScope =
   | { kind: "all" }
-  | { kind: "sites"; siteIds: string[] }
+  /** ownOnly — SCOPE-2: only records they own or created are shown (the default). */
+  | { kind: "sites"; siteIds: string[]; ownOnly: boolean }
   /** The scope couldn't be read (signed out, or the resolver failed). Say nothing rather than guess. */
   | { kind: "unknown" };
 
@@ -29,11 +37,15 @@ export const getMyScope = cache(async (): Promise<MyScope> => {
     const ids = ((data ?? []) as unknown[]).map((r) =>
       typeof r === "string" ? r : String((r as Record<string, unknown>).nx_visible_site_ids ?? "")
     );
-    return { kind: "sites", siteIds: ids.filter(Boolean) };
+    const auth = await getCurrentAuth();
+    return { kind: "sites", siteIds: ids.filter(Boolean), ownOnly: !auth.can("records", "viewAll") };
   } catch {
     return { kind: "unknown" };
   }
 });
+
+/** SCOPE-2 — the reason an own-only list is short or empty (§2.8). */
+export const OWN_ONLY_TEXT = "Only your own records are shown.";
 
 export const SCOPE_EMPTY_TEXT =
   "No sites are assigned to you yet, so there's nothing to show here. An Admin can assign you sites from each site's page.";
@@ -43,5 +55,7 @@ export function scopeBannerText(scope: MyScope): string | null {
   if (scope.kind !== "sites") return null;
   const n = scope.siteIds.length;
   if (n === 0) return SCOPE_EMPTY_TEXT;
-  return `Showing records for the ${n} site${n === 1 ? "" : "s"} assigned to you.`;
+  const sites = `the ${n} site${n === 1 ? "" : "s"} assigned to you`;
+  if (scope.ownOnly) return `${OWN_ONLY_TEXT} Showing records you own or created, on ${sites}.`;
+  return `Showing records for ${sites}.`;
 }

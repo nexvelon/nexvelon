@@ -124,7 +124,7 @@ describe("one role list", () => {
 
   it("the Roles tab shows the same roles, in the same order", async () => {
     render(<RolesTab realUsers={LIVE} onEdit={() => {}} />);
-    await screen.findAllByText(/of 176 permissions granted/);
+    await screen.findAllByText(/of 187 permissions granted/);
     const headings = screen.getAllByRole("heading", { level: 3 }).map((e) => e.textContent);
     expect(headings.slice(0, REAL_ROLES.length)).toEqual(INVITABLE_ROLES.map((r) => r.label));
   });
@@ -154,8 +154,8 @@ describe("one role list", () => {
 describe("Roles tab shows the enforced matrix and real controls only", () => {
   it("permission counts come from the enforced matrix, not the old 78-item catalog", async () => {
     render(<RolesTab realUsers={LIVE} onEdit={() => {}} />);
-    expect(await screen.findByText("176 of 176 permissions granted")).toBeTruthy();
-    expect(screen.getByText("12 of 176 permissions granted")).toBeTruthy();
+    expect(await screen.findByText("187 of 187 permissions granted")).toBeTruthy();
+    expect(screen.getByText("12 of 187 permissions granted")).toBeTruthy();
     expect(screen.queryByText(/\/ 78/)).toBeNull();
   });
 
