@@ -89,13 +89,21 @@ describe("Accountant", () => {
   });
 });
 
-describe("Technician & SalesRep & ViewOnly", () => {
+describe("Technician & ViewOnly", () => {
   it("view only", async () => {
-    for (const role of ["Technician", "SalesRep", "ViewOnly"]) {
+    for (const role of ["Technician", "ViewOnly"]) {
       setRole(role);
       await allOk(READS);
       await allDenied([CREATE, EDIT, DELETE]);
     }
+  });
+});
+
+describe("SalesRep", () => {
+  // NAV-1 — Jay's Sales Rep baseline excludes Subcontractors entirely.
+  it("is denied even view", async () => {
+    setRole("SalesRep");
+    await allDenied([...READS, CREATE, EDIT, DELETE]);
   });
 });
 

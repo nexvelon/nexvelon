@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 import { NAV_ITEMS } from "./nav-config";
-import { useRole } from "@/lib/role-context";
-import { canViewRoute } from "@/lib/permissions";
+import { useRole, resolveClientPermission } from "@/lib/role-context";
+import { useAuth } from "@/components/auth/AuthProvider";
+import { canSeeModule } from "@/lib/nav/modules";
+import type { Resource } from "@/lib/permissions";
 import { getComplianceRiskAction } from "@/app/(app)/subcontractors/actions";
 
 // SUB-3 — the compliance at-risk count that badges the Subcontractors nav item
@@ -21,10 +23,19 @@ interface SubRisk {
 
 export function Sidebar() {
   const pathname = usePathname();
-  const { role } = useRole();
+  const { role, permissionSet } = useRole();
+  const { profile } = useAuth();
   const [subRisk, setSubRisk] = useState<SubRisk | null>(null);
 
-  const canViewSubs = canViewRoute(role, "subcontractors");
+  // NAV-1 — the sidebar renders FROM the permission matrix as it stands in the
+  // database (role baseline + this person's overrides), so a change Jay makes in
+  // Users & Permissions shows up here with no code change. A module without
+  // permission is absent — not greyed out.
+  const who = { role: profile?.role ?? role, status: profile?.status ?? "Active" };
+  const hasView = (r: Resource) => resolveClientPermission(role, r, "view", permissionSet);
+  const items = NAV_ITEMS.filter((item) => canSeeModule(item, who, hasView));
+
+  const canViewSubs = items.some((i) => i.href === "/subcontractors");
   useEffect(() => {
     if (!canViewSubs) {
       setSubRisk(null);
@@ -75,34 +86,21 @@ export function Sidebar() {
         </Link>
       </div>
 
-      {/* Operations sub-nav header */}
+      {/* Operations sub-nav header — not rendered over an empty section. */}
+      {items.length > 0 && (
       <p
         className="px-5 pt-5 pb-3 text-[10px] font-semibold tracking-[0.32em] uppercase"
         style={{ color: "var(--brand-accent-soft)" }}
       >
         ── Operations
       </p>
+      )}
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-2.5">
-        {NAV_ITEMS.map((item) => {
-          const allowed = canViewRoute(role, item.resource);
+        {items.map((item) => {
           const isActive =
             pathname === item.href || pathname.startsWith(item.href + "/");
           const Icon = item.icon;
-
-          if (!allowed) {
-            return (
-              <div
-                key={item.href}
-                className="flex cursor-not-allowed items-center gap-2.5 rounded-sm px-2.5 py-2 text-[13px]"
-                style={{ color: "rgba(245,241,232,0.25)" }}
-                title="Not available for this role"
-              >
-                <Icon className="h-4 w-4" />
-                <span>{item.label}</span>
-              </div>
-            );
-          }
 
           return (
             <Link
