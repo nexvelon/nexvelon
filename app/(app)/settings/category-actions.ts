@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // PART-FIX-2 — server actions for the managed category tree. Mirrors
@@ -36,6 +37,7 @@ function revalidate() {
 export async function listCategoriesAction(): Promise<
   ActionResult<DbInventoryCategory[]>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listCategories() };
   } catch (e) {

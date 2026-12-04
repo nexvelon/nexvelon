@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // PART-FORM B1 — server actions for the managed manufacturers list. Mirrors
@@ -35,6 +36,7 @@ function revalidate() {
 export async function listManufacturersAction(): Promise<
   ActionResult<DbManufacturer[]>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listManufacturers() };
   } catch (e) {

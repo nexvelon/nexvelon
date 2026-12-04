@@ -1,13 +1,13 @@
 "use server";
+import { can } from "@/lib/permissions/resolve";
 
+import { requireModule, requireSignedIn } from "@/lib/permissions/module-access";
 // UIDG-8 — dashboard layout mutations. Personal layout writes need only a
 // dashboard viewer; the org-default write needs settings:manage (the existing key)
 // and audits BOTH outcomes distinctly with the blast radius (§5), via the
 // settings_audit_log (the org default is a company_settings KV entry).
 
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
 import {
   saveUserLayout,
   clearUserLayout,
@@ -35,8 +35,9 @@ function actorName(me: { display_name?: string | null; first_name?: string | nul
 export async function saveUserLayoutAction(
   layout: DashboardLayout
 ): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "dashboard", "view")) {
+  if (!me || !(await can("dashboard", "view"))) {
     return { ok: false, error: "You don't have access to the dashboard." };
   }
   const clean = validateLayout(layout);
@@ -51,6 +52,7 @@ export async function saveUserLayoutAction(
 
 /** Clear the caller's override so they inherit the company / built-in default. */
 export async function resetUserLayoutAction(): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
   try {
@@ -63,8 +65,9 @@ export async function resetUserLayoutAction(): Promise<ActionResult<null>> {
 
 /** How many users have a personal layout — for the apply-to-everyone dialog. */
 export async function countLayoutOverridesAction(): Promise<ActionResult<{ count: number }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "settings", "manage")) {
+  if (!me || !(await can("settings", "manage"))) {
     return { ok: false, error: "You don't have permission to manage the company default." };
   }
   try {
@@ -83,8 +86,9 @@ export async function setOrgDefaultLayoutAction(
   layout: DashboardLayout,
   applyToEveryone = false
 ): Promise<ActionResult<{ affected: number }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "settings", "manage")) {
+  if (!me || !(await can("settings", "manage"))) {
     return { ok: false, error: "You don't have permission to set the company default layout." };
   }
   const clean = validateLayout(layout);

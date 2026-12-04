@@ -1,4 +1,6 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
+import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 
 // PO-2 — purchase-orders server actions. Mirrors vendors/clients actions:
@@ -87,6 +89,7 @@ function validate(input: PurchaseOrderWrite): { ok: false; error: string } | nul
 export async function listPurchaseOrdersAction(): Promise<
   ActionResult<PurchaseOrderListRow[]>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const orders = await getPurchaseOrders();
     // SEC-1 — the PO total is Σ qty×unit_cost; strip it from the wire when the
@@ -111,6 +114,7 @@ export async function listPurchaseOrdersAction(): Promise<
 export async function getPurchaseOrderPdfPropsAction(
   id: string
 ): Promise<ActionResult<PurchaseOrderDocumentProps>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const gate = await requireInventory("viewCost");
     if (gate) return gate;
@@ -127,6 +131,7 @@ export async function getPurchaseOrderPdfPropsAction(
 export async function getPurchaseOrderAction(
   id: string
 ): Promise<ActionResult<PurchaseOrderDetail>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const gate = await requireInventory("viewCost");
     if (gate) return gate;
@@ -142,13 +147,15 @@ export async function getPurchaseOrderAction(
 // the Reorder dialog's vendor.
 export async function getLastVendorIdForProductAction(
   productId: string
-): Promise<string | null> {
+): Promise<string | null | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   return getLastVendorIdForProduct(productId);
 }
 
 export async function createPurchaseOrderAction(
   input: PurchaseOrderWrite
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("create");
     if (denied) return denied;
@@ -177,6 +184,7 @@ export async function updatePurchaseOrderAction(
   id: string,
   input: PurchaseOrderWrite
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("edit");
     if (denied) return denied;
@@ -208,6 +216,7 @@ export async function updatePurchaseOrderAction(
 export async function deletePurchaseOrderAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("delete");
     if (denied) return denied;
@@ -287,6 +296,7 @@ function errMsg(e: unknown): string {
 export async function issuePurchaseOrderAction(
   id: string
 ): Promise<IssueActionResult> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("edit");
     if (denied) return denied;
@@ -391,6 +401,7 @@ export async function issuePurchaseOrderAction(
 export async function cancelPurchaseOrderAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   return transitionStatus(id, "cancelled");
 }
 
@@ -398,6 +409,7 @@ export async function cancelPurchaseOrderAction(
 export async function closePurchaseOrderAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   return transitionStatus(id, "closed");
 }
 
@@ -405,6 +417,7 @@ export async function closePurchaseOrderAction(
 export async function reopenPurchaseOrderAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   return transitionStatus(id, "draft", { adminOnly: true });
 }
 
@@ -417,6 +430,7 @@ export async function receivePurchaseOrderAction(
   poId: string,
   receipts: ReceiptInput[]
 ): Promise<ActionResult<{ id: string; status: DbPurchaseOrderStatus }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("purchaseOrders"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("edit");
     if (denied) return denied;

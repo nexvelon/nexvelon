@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
 
 // REP-2 — the financial reports, mounted in the Reports hub. One generic
 // dispatcher builds any report's ReportDataset from its source (reusing the
@@ -13,7 +14,6 @@ import { buildReportDataset, sessionReportGates } from "@/lib/reports/build";
 import { exportDataset, type ReportExport, type ReportFormat } from "@/lib/reports/export";
 import type { ReportDataset } from "@/lib/reports/dataset";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -56,7 +56,7 @@ const REPORT_TIER: Record<FinancialReportKey, FinTier> = {
 async function requireTier(tier: FinTier): Promise<string | null> {
   const me = await getCurrentProfile();
   if (!me) return "You're not signed in.";
-  if (!hasPermission(adaptRole(me.role), "financials", tier)) {
+  if (!(await can("financials", tier))) {
     return "You don't have permission to view this report.";
   }
   return null;
@@ -76,6 +76,7 @@ export async function getFinancialReportAction(input: {
   reportKey: FinancialReportKey;
   params?: FinancialReportParams;
 }): Promise<ActionResult<ReportDataset>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const denied = await requireTier(REPORT_TIER[input.reportKey]);
     if (denied) return { ok: false, error: denied };
@@ -91,6 +92,7 @@ export async function exportFinancialReportAction(input: {
   format: ReportFormat;
   params?: FinancialReportParams;
 }): Promise<ActionResult<ReportExport>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const denied = await requireTier(REPORT_TIER[input.reportKey]);
     if (denied) return { ok: false, error: denied };

@@ -57,6 +57,9 @@ vi.mock("@/lib/permissions/resolve", async () => {
   return {
     adaptDbRole: (r: string) => r,
     // DB-resolved: the role's static matrix, plus whatever Jay has set in the DB.
+    // PERM-ENFORCE-1 — actions now ask can() directly; same answer as getCurrentAuth().can.
+    can: async (res: string, act: string) =>
+      !!h.me && (h.dbGrants.has(`${res}:${act}`) || hasPermission(h.me.role as never, res as never, act as never)),
     getCurrentAuth: async () =>
       h.me
         ? {

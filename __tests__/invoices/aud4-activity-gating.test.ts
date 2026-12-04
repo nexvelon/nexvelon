@@ -10,7 +10,11 @@ const h = vi.hoisted(() => ({ role: "Accountant" }));
 vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => ({ id: "u1", role: h.role, status: "Active" }),
 }));
-vi.mock("@/lib/permissions/resolve", () => ({ adaptDbRole: (r: string) => r }));
+vi.mock("@/lib/permissions/resolve", async () => ({
+  adaptDbRole: (r: string) => r,
+  // PERM-ENFORCE-1 — activity-actions now asks can(); answer from the role.
+  can: (await import("@/__tests__/helpers/role-can")).roleCan,
+}));
 vi.mock("@/lib/api/activity-log", () => ({
   listActivityPage: async () => ({ entries: [{ id: "a1" }], hasMore: false }),
 }));

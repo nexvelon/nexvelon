@@ -1,4 +1,6 @@
 "use server";
+import { requireModule, requireAnyModule } from "@/lib/permissions/module-access";
+import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 
 // INV-2b — server actions for product catalog CRUD. Mirrors the
@@ -87,7 +89,8 @@ function fail(err: unknown): { ok: false; error: string } {
 // SEC-1: cost is redacted server-side (→ null, never zeroed) unless the caller is
 // cost-trusted in EITHER consuming context — inventory:viewCost (the inventory
 // pages) or quotes:viewMargin (the quote builder), since this one read feeds both.
-export async function listProductsAction(): Promise<Product[]> {
+export async function listProductsAction(): Promise<Product[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireAnyModule(["inventory", "quotes"]); if (__gate) return __gate; }
   const products = await listProducts();
   const { anyCost } = await resolveFieldGates();
   if (anyCost) return products;
@@ -100,6 +103,7 @@ export async function listProductsAction(): Promise<Product[]> {
 export async function listStockForProductAction(
   productId: string
 ): Promise<ActionResult<RedactedStock[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory"); if (__gate) return __gate; }
   try {
     const rows = await listStockForProduct(productId);
     const { anyCost } = await resolveFieldGates();
@@ -312,9 +316,10 @@ export async function getPickupSlipPdfUrlAction(
 
 // DASH-2 SECURITY FIX — this was ungated. Inventory valuation/aging is inventory
 // data; require inventory:view (the base tier every inventory-facing role holds).
-export async function getInventoryReportDataAction(): Promise<InventoryReportData> {
+export async function getInventoryReportDataAction(): Promise<InventoryReportData | Refusal> {
   const denied = await requireInventoryView();
-  if (denied) throw new Error(denied);
+  // PERM-ENFORCE-1 — a clean refusal, not a thrown error (a crash to the caller).
+  if (denied) return { ok: false, error: denied };
   const report = await getInventoryReportData();
   // SEC-1 — the report is accessible at inventory:view, but its cost-derived
   // VALUE columns (valuation, category value, aging value, 90d consumption
@@ -342,11 +347,14 @@ export async function emailLowStockReportAction(): Promise<{
   count: number;
   to?: string;
   reason?: string;
+  /** PERM-ENFORCE-1 — set on a refusal, like every other action. */
+  ok?: false;
+  error?: string;
 }> {
   try {
     // DASH-2 SECURITY FIX — was ungated; requires inventory:view.
     const denied = await requireInventoryView();
-    if (denied) return { sent: false, count: 0, reason: denied };
+    if (denied) return { sent: false, count: 0, reason: denied, ok: false, error: denied };
     const products = await listProducts();
     const low = products.filter((p) => p.stock <= p.reorderPoint);
     if (low.length === 0) {
@@ -388,6 +396,7 @@ export async function emailLowStockReportAction(): Promise<{
 export async function createProductAction(
   input: DbInventoryProductInsert
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "create" }); if (__gate) return __gate; }
   try {
     const product = await createProduct(input);
     await logActivity("inventory", product.id, "create", {});
@@ -402,6 +411,7 @@ export async function updateProductAction(
   id: string,
   patch: DbInventoryProductUpdate
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
     // Fetch the row BEFORE mutating so we can compute the diff (ACT-1 pattern).
     const before = await getProductRowById(id);
@@ -451,6 +461,7 @@ export async function deleteProductAction(
 export async function importProductsAction(
   rows: DbInventoryProductInsert[]
 ): Promise<ActionResult<{ created: number; skipped: string[] }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "create" }); if (__gate) return __gate; }
   try {
     const { created, createdIds, skipped } = await bulkCreateProducts(rows);
     for (const id of createdIds) {
@@ -524,6 +535,7 @@ export async function receiveStockAction(
   productId: string,
   input: ReceiveStockInput
 ): Promise<ActionResult<{ created: number }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
     const result = await receiveStock(productId, input);
     await logActivity("inventory", productId, "update", {
@@ -542,6 +554,7 @@ export async function updateStockUnitAction(
   productId: string,
   patch: DbInventoryStockUpdate
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
     await updateStockUnit(unitId, patch);
     await logActivity("inventory", productId, "update", {
@@ -562,6 +575,7 @@ export async function deleteStockUnitAction(
   unitId: string,
   productId: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "delete" }); if (__gate) return __gate; }
   try {
     await deleteStockUnit(unitId);
     await logActivity("inventory", productId, "update", {
@@ -586,6 +600,7 @@ export async function returnUnitAction(
   stockId: string,
   productId: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
     await returnUnitToStock(stockId);
     await logActivity("inventory", productId, "update", {

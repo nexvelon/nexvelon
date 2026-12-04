@@ -44,6 +44,7 @@ import type {
   DbProjectCostCenter,
 } from "@/lib/types/database";
 import type { ProjectListRow } from "@/lib/api/projects";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 type DestMode = "location" | "job";
 
@@ -119,7 +120,7 @@ export function MoveAssignDialog({
     let active = true;
     listProjectsAction()
       .then((rows) => {
-        if (active) setProjects(rows);
+        if (active && !isRefusal(rows)) setProjects(rows);
       })
       .catch(() => {
         /* leave empty */
@@ -141,7 +142,7 @@ export function MoveAssignDialog({
     getProjectByIdAction(projectId)
       .then((detail) => {
         if (!active) return;
-        setCostCenters(detail?.costCenters ?? []);
+        setCostCenters(detail && !isRefusal(detail) ? detail.costCenters : []);
         setCostCenterId("");
       })
       .catch(() => {

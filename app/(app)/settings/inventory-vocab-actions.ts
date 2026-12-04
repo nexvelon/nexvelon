@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // Chunk B-1 — server actions for the inventory managed vocab. Mirrors
@@ -39,6 +40,7 @@ export async function listInventoryVocabAction(
   kind: VocabKind,
   opts: { includeInactive?: boolean } = {}
 ): Promise<ActionResult<DbInventoryVocab[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listVocab(kind, opts) };
   } catch (e) {
@@ -66,6 +68,7 @@ export async function createInventoryVocabAction(
 export async function listSubcategoriesAction(
   opts: { parentId?: string; includeInactive?: boolean } = {}
 ): Promise<ActionResult<DbInventoryVocab[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listSubcategories(opts) };
   } catch (e) {

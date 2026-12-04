@@ -56,6 +56,7 @@ import type {
 } from "@/lib/types/database";
 import type { Product } from "@/lib/types";
 import { isSerializedProduct } from "@/lib/inventory-serial";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 // Seed vocabularies for the free-text suggestion dropdowns. These mirror the
 // lib/types.ts UI unions but are runtime arrays (the unions are type-only) and
@@ -235,7 +236,7 @@ export function ProductForm({ mode, onSubmitSuccess, onCancel }: ProductFormProp
     let live = true;
     listProductsAction()
       .then((rows) => {
-        if (live) setCatalog(rows);
+        if (live && !isRefusal(rows)) setCatalog(rows);
       })
       .catch(() => {
         // part picker degrades gracefully; text add-ons still work

@@ -41,6 +41,12 @@ function resolve(ctx: ChainCtx): { data: unknown; error: unknown } {
   }
 }
 
+// PERM-ENFORCE-1 — server actions now check DB-resolved permissions via can();
+// answer it from the mocked profile's role (the matrix in code = DB baseline).
+vi.mock("@/lib/permissions/resolve", async (orig) => ({
+  ...(await orig<typeof import("@/lib/permissions/resolve")>()),
+  can: (await import("@/__tests__/helpers/role-can")).roleCan,
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => makeSupabaseMock(resolve),
 }));

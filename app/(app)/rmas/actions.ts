@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
 
 // INV-4 — server actions for the RMA flow. Writes gate on inventory:edit,
@@ -59,13 +60,19 @@ async function requireInventoryView(): Promise<string | null> {
 
 // ── Reads (for the create dialog / list) ─────────────────────────────────────
 
-export async function listVendorsForRmaAction(): Promise<VendorRead[]> {
-  return getVendors();
+export async function listVendorsForRmaAction(): Promise<ActionResult<VendorRead[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
+  try {
+    return { ok: true, data: await getVendors() };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 export async function searchReturnableStockAction(
   query: string
 ): Promise<ActionResult<ReturnableStockRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryView();
     if (denied) return { ok: false, error: denied };
@@ -75,8 +82,13 @@ export async function searchReturnableStockAction(
   }
 }
 
-export async function listRmasAction(): Promise<RmaListRow[]> {
-  return listRmas();
+export async function listRmasAction(): Promise<ActionResult<RmaListRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
+  try {
+    return { ok: true, data: await listRmas() };
+  } catch (e) {
+    return fail(e);
+  }
 }
 
 // ── Writes ───────────────────────────────────────────────────────────────────
@@ -84,6 +96,7 @@ export async function listRmasAction(): Promise<RmaListRow[]> {
 export async function createRmaAction(
   input: CreateRmaInput
 ): Promise<ActionResult<{ rmaId: string; rmaNumber: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };
@@ -104,6 +117,7 @@ export async function createRmaAction(
 export async function previewRmaPdfAction(
   rmaId: string
 ): Promise<ActionResult<{ signedUrl: string | null }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryView();
     if (denied) return { ok: false, error: denied };
@@ -122,6 +136,7 @@ export async function sendRmaToVendorAction(
 ): Promise<
   ActionResult<{ signedUrl: string | null; emailId: string | null; warning?: string }>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };
@@ -207,6 +222,7 @@ export async function markRmaShippedAction(
   trackingCarrier: string | null,
   trackingNumber: string | null
 ): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };
@@ -228,6 +244,7 @@ export async function markRmaCreditedAction(
   rmaId: string,
   creditReceivedAmount: number
 ): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };
@@ -246,6 +263,7 @@ export async function markRmaCreditedAction(
 }
 
 export async function closeRmaAction(rmaId: string): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };
@@ -262,6 +280,7 @@ export async function closeRmaAction(rmaId: string): Promise<ActionResult<null>>
 }
 
 export async function cancelRmaAction(rmaId: string): Promise<ActionResult<null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("rmas"); if (__gate) return __gate; }
   try {
     const denied = await requireInventoryEdit();
     if (denied) return { ok: false, error: denied };

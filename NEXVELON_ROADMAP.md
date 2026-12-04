@@ -210,8 +210,10 @@ Each line is scoped to a single Claude Code paste.
     - **Follow-ups:**
       - Sites and Service Contracts still share `clients`, and Invoices shares `financials`, so they
         can't be hidden separately from Clients / Financials;
-      - the modules' server actions still check their old permission (e.g. a vendor action checks
-        inventory), so the page gate is the boundary for browsing, not for a crafted API call.
+      - ~~the modules' server actions still check their old permission~~ **✅ closed by
+        PERM-ENFORCE-1 (2026-12-04):** every server action checks its module's page permission
+        (DB-resolved) plus its finer check; refusals are `{ ok: false, error }`, never an empty
+        success. Inventory: `docs/PERM_ENFORCE_1_ENTRY_POINTS.md`.
   - **✅ SCOPE-2 (2026-12-04, migration 0143):**
     - Ownership is enforced in RLS on top of SCOPE-1's site scope.
     - The level is `records:viewAll`: own only by default, and "all on my sites" per role or per

@@ -116,6 +116,18 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — a hidden module can't be reached another way either (PERM-ENFORCE-1)
+
+- **If a module is hidden from your sidebar, the app now refuses it everywhere, not just on its
+  page.** Before, someone without access could still get Vendors, Purchase Orders, Returns,
+  Devices, Reports and Activity by calling the app's functions directly.
+- **Project pages no longer show an Invoices section to people without Financials access.** It
+  used to list the project's invoices to anyone who could open the project.
+- **Permission changes you make in Users & Permissions now apply to everything the app does**, not
+  only to which pages show.
+- **Nothing changes for anyone's normal work:** every role keeps everything it could do before
+  within the modules it has.
+
 ### Everywhere — you see your own records, not other people's (SCOPE-2)
 
 - **Everyone except Admins now sees only their own records:**

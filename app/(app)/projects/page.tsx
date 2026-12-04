@@ -36,6 +36,7 @@ import { PROJECT_STATUS_LABELS } from "@/lib/projects/status-transitions";
 import { listProjectsAction } from "./actions";
 import type { ProjectListRow } from "@/lib/api/projects";
 import type { ProjectStatus } from "@/lib/types/database";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 const OPCO_LABEL: Record<string, string> = {
   integrated_solutions: "Integrated",
@@ -55,7 +56,9 @@ export default function ProjectsListPage() {
     let active = true;
     listProjectsAction()
       .then((data) => {
-        if (active) setRows(data);
+        // The page is behind the Projects module gate; a refusal here leaves the
+        // list empty rather than crash.
+        if (active && !isRefusal(data)) setRows(data);
       })
       .catch(() => {
         /* leave empty */

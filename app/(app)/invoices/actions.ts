@@ -1,4 +1,6 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
+import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 
 // INVOICE-1 — invoicing server actions. Reads are RLS-gated (authenticated
@@ -68,19 +70,24 @@ async function requireFinancials(): Promise<string | null> {
 
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
-export async function listInvoicesAction(): Promise<InvoiceListRow[]> {
+export async function listInvoicesAction(): Promise<InvoiceListRow[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
   return listInvoices();
 }
 
 export async function getInvoiceByIdAction(
   id: string
-): Promise<InvoiceDetail | null> {
-  return getInvoiceById(id);
+): Promise<InvoiceDetail | null | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
+  const invoice = await getInvoiceById(id);
+  // Read through the session (SCOPE-1/2 apply): empty means missing OR not theirs.
+  return invoice ?? { ok: false, error: "This invoice doesn't exist or isn't available to you." };
 }
 
 export async function listInvoicesForProjectAction(
   projectId: string
-): Promise<InvoiceListRow[]> {
+): Promise<InvoiceListRow[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
   if (!projectId) return [];
   return listInvoicesForProject(projectId);
 }
@@ -88,7 +95,8 @@ export async function listInvoicesForProjectAction(
 // MATERIALS-1 — invoices that bill a part (part detail's Invoices section).
 export async function listInvoicesForProductAction(
   productId: string
-): Promise<InvoiceListRow[]> {
+): Promise<InvoiceListRow[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
   if (!productId) return [];
   return listInvoicesForProduct(productId);
 }
@@ -96,7 +104,8 @@ export async function listInvoicesForProductAction(
 // MATERIALS-1 — a project's billable parts grouped by part × cost-center.
 export async function listBillableMaterialsForProjectAction(
   projectId: string
-): Promise<BillableMaterialGroup[]> {
+): Promise<BillableMaterialGroup[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
   if (!projectId) return [];
   const groups = await listBillableMaterialsForProject(projectId);
   // SEC-1 (INV-FIX-1) — these are inventory LOT costs. They went to every caller;
@@ -360,7 +369,8 @@ export async function setInvoiceStatusAction(
 
 export async function listInvoicePaymentsAction(
   invoiceId: string
-): Promise<DbInvoicePayment[]> {
+): Promise<DbInvoicePayment[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("financials"); if (__gate) return __gate; }
   if (!invoiceId) return [];
   return listPaymentsForInvoice(invoiceId);
 }

@@ -9,6 +9,7 @@ import {
 } from "@/app/(app)/breadcrumb-actions";
 import { buildCrumbs, detailEntity } from "@/lib/breadcrumbs";
 import { cn } from "@/lib/utils";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 /** Gold uppercase tracked breadcrumbs in the top bar. */
 export function GoldBreadcrumbs({ className }: { className?: string }) {
@@ -27,7 +28,8 @@ export function GoldBreadcrumbs({ className }: { className?: string }) {
     const resolver =
       entity.kind === "project" ? resolveProjectCrumbAction : resolveQuoteCrumbAction;
     resolver(entity.id).then((label) => {
-      if (!cancelled) setResolvedLabel(label);
+      // A refused lookup just leaves the crumb unlabelled.
+      if (!cancelled) setResolvedLabel(isRefusal(label) ? null : label);
     });
     return () => {
       cancelled = true;

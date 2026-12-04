@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
 
 // PO-1 — vendors server actions. Mirrors app/(app)/clients/actions.ts: uniform
@@ -64,6 +65,7 @@ function validateVendorPayload(
 /** Read helper for the client view to refresh after a mutation (no gate).
  *  Credential-stripped (VendorRead) — never carries the account number. */
 export async function listVendorsAction(): Promise<ActionResult<VendorRead[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getVendors() };
   } catch (e) {
@@ -74,6 +76,7 @@ export async function listVendorsAction(): Promise<ActionResult<VendorRead[]>> {
 export async function createVendorAction(
   payload: DbVendorInsert
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("create");
     if (denied) return denied;
@@ -93,6 +96,7 @@ export async function updateVendorAction(
   id: string,
   payload: DbVendorUpdate
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("edit");
     if (denied) return denied;
@@ -147,6 +151,7 @@ export async function updateVendorAction(
 export async function revealVendorAccountNumberAction(
   id: string
 ): Promise<ActionResult<{ value: string | null }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "view"))) {
@@ -219,6 +224,7 @@ export async function getVendorMetricsAction(
   vendorId: string,
   year?: number
 ): Promise<ActionResult<{ metrics: VendorMetricsView; canSeeSpend: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
@@ -239,6 +245,7 @@ export async function getVendorMetricsAction(
 export async function deleteVendorAction(
   id: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
     const denied = await requireInventory("delete");
     if (denied) return denied;

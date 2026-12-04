@@ -1,11 +1,10 @@
 "use server";
+import { can } from "@/lib/permissions/resolve";
 
 // AUD-2 — lazy "load more" for an entity's Activity tab. Permission-gated by the
 // entity's own view resource (no new key). Best-effort read; never mutates.
 
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
 import { listActivityPage, type ActivityPage } from "@/lib/api/activity-log";
 import { ACTIVITY_RESOURCE, ACTIVITY_PAGE_SIZE } from "@/lib/activity-access";
 import type { ActivityEntityType } from "@/lib/types/database";
@@ -21,7 +20,7 @@ export async function loadEntityActivityAction(
 ): Promise<ActivityResult> {
   const me = await getCurrentProfile();
   const resource = ACTIVITY_RESOURCE[entityType];
-  if (!me || !resource || !hasPermission(adaptRole(me.role), resource, "view")) {
+  if (!me || !resource || !(await can(resource, "view"))) {
     return { ok: false, error: "You do not have permission to view this activity." };
   }
   try {

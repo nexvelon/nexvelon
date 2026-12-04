@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
 
 // RECUR-1 — service-contract server actions. Gating (reuses existing keys — no new
@@ -110,6 +111,7 @@ function validate(input: ServiceContractInput): string | null {
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
 export async function listContractsAction(): Promise<ActionResult<ServiceContractRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };
@@ -122,6 +124,7 @@ export async function listContractsAction(): Promise<ActionResult<ServiceContrac
 export async function listContractsForClientAction(
   clientId: string
 ): Promise<ActionResult<ServiceContractRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };
@@ -135,6 +138,7 @@ export async function listContractsForClientAction(
 export async function listContractsForSiteAction(
   siteId: string
 ): Promise<ActionResult<ServiceContractRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };
@@ -148,6 +152,7 @@ export async function listContractsForSiteAction(
 export async function getContractAction(
   id: string
 ): Promise<ActionResult<ServiceContractDetail | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };
@@ -158,6 +163,7 @@ export async function getContractAction(
 }
 
 export async function getRecurringRevenueAction(): Promise<ActionResult<RecurringRevenue>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "view"))) {
@@ -170,6 +176,7 @@ export async function getRecurringRevenueAction(): Promise<ActionResult<Recurrin
 }
 
 export async function listPendingDraftsAction(): Promise<ActionResult<PendingContractDraft[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "view"))) {
@@ -186,6 +193,7 @@ export async function listPendingDraftsAction(): Promise<ActionResult<PendingCon
 export async function createContractAction(
   input: ServiceContractInput
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -209,6 +217,7 @@ export async function updateContractAction(
   id: string,
   input: ServiceContractInput
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -256,6 +265,7 @@ export async function setContractStatusAction(
   id: string,
   status: "draft" | "active" | "suspended" | "cancelled" | "expired"
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -291,6 +301,7 @@ export async function setContractStatusAction(
 export async function generateNowAction(
   contractId: string
 ): Promise<ActionResult<GenerateResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -313,6 +324,7 @@ export async function generateNowAction(
 export async function issueContractDraftAction(
   invoiceId: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -341,6 +353,7 @@ async function conversionPerms() {
 export async function getQuoteContractConversionAction(
   quoteId: string
 ): Promise<ActionResult<ContractConversionState>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };
@@ -356,6 +369,7 @@ export async function convertQuoteToContractAction(
   quoteId: string,
   decisions: ConversionDecisions
 ): Promise<ActionResult<{ contractId: string; oneTimeInvoiceId: string | null; warnings: string[] }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You need to be signed in." };
@@ -384,6 +398,7 @@ export async function convertQuoteToContractAction(
 export async function listContractLateFeesAction(
   contractId: string
 ): Promise<ActionResult<LateFeeRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "view"))) {
@@ -396,6 +411,7 @@ export async function listContractLateFeesAction(
 }
 
 export async function listProposedLateFeesAction(): Promise<ActionResult<LateFeeRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "view"))) {
@@ -410,6 +426,7 @@ export async function listProposedLateFeesAction(): Promise<ActionResult<LateFee
 export async function approveLateFeeAction(
   feeId: string
 ): Promise<ActionResult<{ invoiceId: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -427,6 +444,7 @@ export async function waiveLateFeeAction(
   feeId: string,
   reason: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -445,6 +463,7 @@ export async function previewCancellationAction(
   contractId: string,
   effectiveDate: string
 ): Promise<ActionResult<CancellationPreview>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -458,6 +477,7 @@ export async function cancelContractAction(
   contractId: string,
   effectiveDate: string
 ): Promise<ActionResult<CancellationResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
@@ -474,6 +494,7 @@ export async function cancelContractAction(
 export async function listContractCreditsAction(
   contractId: string
 ): Promise<ActionResult<DbServiceContractCredit[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const denied = await requireContractsView();
     if (denied) return { ok: false, error: denied };

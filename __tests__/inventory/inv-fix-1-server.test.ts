@@ -99,7 +99,9 @@ describe("Gap 5 — billable materials cost is quantity-weighted", () => {
   it("SEC-1 — the costs are redacted for a caller without inventory cost visibility", async () => {
     billableFixture();
     h.gates = { ...h.gates, inventoryCost: false };
-    const [g] = await listBillableMaterialsForProjectAction("p1");
+    const res = await listBillableMaterialsForProjectAction("p1");
+    if (!Array.isArray(res)) throw new Error(`refused: ${res.error}`);
+    const [g] = res;
     expect(g.unit_cost).toBeNull();
     expect(g.total_cost).toBeNull();
     expect(g.units.every((u) => u.unit_cost === null)).toBe(true);

@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
+import { can } from "@/lib/permissions/resolve";
 
 // SCHED-1 — scheduling server actions. Gate on the existing 'scheduling'
 // resource: reads → scheduling:view, mutations → scheduling:edit (Dispatcher
@@ -64,7 +65,7 @@ import {
 import { listTechs } from "@/lib/api/techs";
 import { logActivity } from "@/lib/api/activity-log";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action, type Resource } from "@/lib/permissions";
+import { type Action, type Resource } from "@/lib/permissions";
 import type {
   DbAbsenceStatus,
   DbAbsenceType,
@@ -93,7 +94,7 @@ async function require(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), resource, action)) {
+  if (!(await can(resource, action))) {
     return { ok: false, error: "You don't have permission to do that." };
   }
   return { ok: true, actorId: me.id };
@@ -104,6 +105,7 @@ async function require(
 export async function listTechCertificationsAction(
   techId: string
 ): Promise<ActionResult<DbTechCertification[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -116,6 +118,7 @@ export async function listTechCertificationsAction(
 export async function getCertsByTechAction(
   techIds: string[]
 ): Promise<ActionResult<Record<string, DbTechCertification[]>>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -129,6 +132,7 @@ export async function getCertsByTechAction(
 export async function getExpiringTechCertsAction(
   input: { days?: number } = {}
 ): Promise<ActionResult<ExpiringTechCert[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -149,6 +153,7 @@ export async function createTechCertificationAction(input: {
   attachmentId?: string | null;
   notes?: string | null;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -164,6 +169,7 @@ export async function updateTechCertificationAction(
   id: string,
   patch: UpdateTechCertPatch
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -178,6 +184,7 @@ export async function updateTechCertificationAction(
 export async function deleteTechCertificationAction(
   id: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -192,6 +199,7 @@ export async function deleteTechCertificationAction(
 export async function getWorkingHoursAction(
   techId: string
 ): Promise<ActionResult<DbTechWorkingHours[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -205,6 +213,7 @@ export async function setWorkingHoursAction(
   techId: string,
   rows: WorkingHoursInput[]
 ): Promise<ActionResult<{ ok: true }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -220,6 +229,7 @@ export async function setWorkingHoursAction(
 export async function listAbsencesAction(
   filter: ListAbsencesFilter = {}
 ): Promise<ActionResult<DbTechAbsence[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -236,6 +246,7 @@ export async function requestAbsenceAction(input: {
   endsAt: string;
   reason?: string | null;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -253,6 +264,7 @@ export async function setAbsenceStatusAction(
   id: string,
   status: DbAbsenceStatus
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -269,6 +281,7 @@ export async function setAbsenceStatusAction(
 export async function listScheduleJobsAction(
   filter: ListScheduleJobsFilter = {}
 ): Promise<ActionResult<DbScheduleJob[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -281,6 +294,7 @@ export async function listScheduleJobsAction(
 export async function createScheduleJobAction(
   input: Omit<CreateScheduleJobInput, "actorId">
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -305,6 +319,7 @@ export async function createScheduleJobFromProjectJobAction(input: {
   projectJobId: string;
   requiredCerts?: string[];
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -320,6 +335,7 @@ export async function updateScheduleJobAction(
   id: string,
   patch: UpdateScheduleJobPatch
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -335,6 +351,7 @@ export async function setScheduleJobStatusAction(
   id: string,
   status: DbScheduleJobStatus
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -349,6 +366,7 @@ export async function setScheduleJobStatusAction(
 export async function deleteScheduleJobAction(
   id: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -368,6 +386,7 @@ export async function createBookingAction(input: {
   status?: "tentative" | "confirmed";
   notes?: string | null;
 }): Promise<ActionResult<BookingResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -385,6 +404,7 @@ export async function moveBookingAction(input: {
   endsAt: string;
   techId?: string;
 }): Promise<ActionResult<BookingResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -397,6 +417,7 @@ export async function moveBookingAction(input: {
 }
 
 export async function cancelBookingAction(id: string): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -409,6 +430,7 @@ export async function cancelBookingAction(id: string): Promise<ActionResult<{ id
 }
 
 export async function completeBookingAction(id: string): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -426,6 +448,7 @@ export async function getDispatchBoardAction(window: {
   from: string;
   to: string;
 }): Promise<ActionResult<DispatchBoard>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -445,6 +468,7 @@ export async function convertBookingToLabourAction(input: {
   assignmentId: string;
   hours?: number;
 }): Promise<ActionResult<ConvertResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit", "financials");
     if (!gate.ok) return gate;
@@ -459,6 +483,7 @@ export async function convertBookingToLabourAction(input: {
 export async function unconvertBookingAction(
   assignmentId: string
 ): Promise<ActionResult<{ ok: true }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("edit", "financials");
     if (!gate.ok) return gate;
@@ -474,6 +499,7 @@ export async function unconvertBookingAction(
 export async function listScheduleAuditAction(
   filter: ListScheduleAuditFilter
 ): Promise<ActionResult<DbScheduleAudit[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -484,6 +510,7 @@ export async function listScheduleAuditAction(
 }
 
 export async function listSchedulingTechsAction(): Promise<ActionResult<DbTech[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -496,6 +523,7 @@ export async function listSchedulingTechsAction(): Promise<ActionResult<DbTech[]
 export async function getScheduleJobAction(
   id: string
 ): Promise<ActionResult<DbScheduleJob | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;

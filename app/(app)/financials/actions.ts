@@ -742,7 +742,8 @@ export async function getProjectPnlAction(
     }
     if (!projectId) return { ok: false, error: "No project specified." };
     const pnl = await getProjectPnl(projectId);
-    if (!pnl) return { ok: true, data: null };
+    // PERM-ENFORCE-1 — read through the session: empty means missing or not theirs.
+    if (!pnl) return { ok: false, error: "This project doesn't exist or isn't available to you." };
     const canSeeCost = (await can("financials", "edit"));
     return {
       ok: true,

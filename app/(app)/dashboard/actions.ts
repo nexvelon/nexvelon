@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
+import { can } from "@/lib/permissions/resolve";
 
 // DASH-1 — the dashboard KPI read action. Gates dashboard:view (base), then
 // derives which tiers the caller may see from their permissions and passes them
@@ -24,7 +25,6 @@ import {
 } from "@/lib/api/dashboard";
 import type { MonthlyRevenuePoint } from "@/lib/api/financials";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
 import { businessDateISO } from "@/lib/format";
 import { getDashboardBreadth } from "@/lib/dashboard/breadth-server";
@@ -47,11 +47,11 @@ export async function getDashboardKpisAction(input: {
   compareFrom?: string;
   compareTo?: string;
 }): Promise<ActionResult<DashboardKpis>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    const role = adaptRole(me.role);
-    if (!hasPermission(role, "dashboard", "view")) {
+    if (!(await can("dashboard", "view"))) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
     // DASH-1 — own figures: company-wide financial totals are never computed
@@ -67,10 +67,10 @@ export async function getDashboardKpisAction(input: {
       compareTo: input.compareTo,
       owner: ownerOf(breadth),
       tiers: {
-        financialView: !own && hasPermission(role, "financials", "view"),
-        financialEdit: !own && hasPermission(role, "financials", "edit"),
-        projects: hasPermission(role, "projects", "view"),
-        quotes: hasPermission(role, "quotes", "view"),
+        financialView: !own && (await can("financials", "view")),
+        financialEdit: !own && (await can("financials", "edit")),
+        projects: (await can("projects", "view")),
+        quotes: (await can("quotes", "view")),
       },
     });
     return { ok: true, data };
@@ -109,11 +109,11 @@ export async function getBalanceDeltasAction(input: {
   compareTo: string | null;
   basis: string;
 }): Promise<ActionResult<BalanceDeltasPayload>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    const role = adaptRole(me.role);
-    if (!hasPermission(role, "dashboard", "view")) {
+    if (!(await can("dashboard", "view"))) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
     // DASH-1 — balances are company-wide totals; at own figures there are none.
@@ -121,7 +121,8 @@ export async function getBalanceDeltasAction(input: {
     if (!breadth) return { ok: false, error: "You're not signed in." };
     if (breadth.kind === "own") return { ok: true, data: { deltas: {}, missingDays: 0, firstDate: null } };
     // Gate exactly like the live figures — only readable metrics are queried.
-    const readable = BALANCE_METRICS.filter((m) => hasPermission(role, m.gate.resource, m.gate.action));
+    const readable = [];
+    for (const m of BALANCE_METRICS) if (await can(m.gate.resource, m.gate.action)) readable.push(m);
     const today = businessDateISO();
     const from = new Date(Date.parse(`${today}T00:00:00Z`) - 90 * 86_400_000).toISOString().slice(0, 10);
     const history = await getBalanceHistory(readable.map((m) => m.key), from, today, input.compareTo);
@@ -151,11 +152,11 @@ export async function getBalanceDeltasAction(input: {
 // →projects:view; dispatch→scheduling:view). A missing permission → null block
 // (restricted), never fabricated.
 export async function getDashboardAlertsAction(): Promise<ActionResult<DashboardAlerts>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    const role = adaptRole(me.role);
-    if (!hasPermission(role, "dashboard", "view")) {
+    if (!(await can("dashboard", "view"))) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
     const breadth = await getDashboardBreadth();
@@ -163,9 +164,9 @@ export async function getDashboardAlertsAction(): Promise<ActionResult<Dashboard
     const data = await getDashboardAlerts({
       owner: ownerOf(breadth),
       tiers: {
-        subs: hasPermission(role, "subcontractors", "view"),
-        projects: hasPermission(role, "projects", "view"),
-        scheduling: hasPermission(role, "scheduling", "view"),
+        subs: (await can("subcontractors", "view")),
+        projects: (await can("projects", "view")),
+        scheduling: (await can("scheduling", "view")),
       },
     });
     return { ok: true, data };
@@ -179,10 +180,11 @@ export async function getDashboardAlertsAction(): Promise<ActionResult<Dashboard
 export async function getRecentActivityAction(): Promise<
   ActionResult<{ items: RecentActivityItem[] }>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    if (!hasPermission(adaptRole(me.role), "dashboard", "view")) {
+    if (!(await can("dashboard", "view"))) {
       return { ok: false, error: "You don't have access to the dashboard." };
     }
     const breadth = await getDashboardBreadth();
@@ -195,10 +197,11 @@ export async function getRecentActivityAction(): Promise<
 
 // Real quotes-by-status breakdown — gated quotes:view.
 export async function getQuotesByStatusAction(): Promise<ActionResult<QuotesByStatus>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    if (!hasPermission(adaptRole(me.role), "quotes", "view")) {
+    if (!(await can("quotes", "view"))) {
       return { ok: false, error: "You don't have permission to view quotes." };
     }
     const breadth = await getDashboardBreadth();
@@ -217,7 +220,7 @@ export async function getQuotesByStatusAction(): Promise<ActionResult<QuotesBySt
 async function gateOr(resource: "financials" | "inventory", action: "view"): Promise<string | null> {
   const me = await getCurrentProfile();
   if (!me) return "You're not signed in.";
-  if (!hasPermission(adaptRole(me.role), resource, action)) return "Restricted.";
+  if (!(await can(resource, action))) return "Restricted.";
   const breadth = await getDashboardBreadth();
   if (!breadth) return "You're not signed in.";
   if (breadth.kind === "own") return "Company-wide figures aren't on your dashboard.";
@@ -225,6 +228,7 @@ async function gateOr(resource: "financials" | "inventory", action: "view"): Pro
 }
 
 export async function getRevenueTrendAction(): Promise<ActionResult<MonthlyRevenuePoint[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const denied = await gateOr("financials", "view");
     if (denied) return { ok: false, error: denied };
@@ -238,6 +242,7 @@ export async function getTopClientsByRevenueAction(input?: {
   from?: string;
   to?: string;
 }): Promise<ActionResult<TopClientRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     // UIDG-9 — the gate is re-checked on every call, so a range-driven refetch
     // never bypasses the financials:view check the initial fetch performed.
@@ -250,6 +255,7 @@ export async function getTopClientsByRevenueAction(input?: {
 }
 
 export async function getInventoryHealthAction(): Promise<ActionResult<InventoryHealth>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("dashboard"); if (__gate) return __gate; }
   try {
     const denied = await gateOr("inventory", "view");
     if (denied) return { ok: false, error: denied };

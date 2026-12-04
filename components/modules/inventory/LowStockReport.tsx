@@ -21,6 +21,7 @@ import { useRole } from "@/lib/role-context";
 import { hasPermission } from "@/lib/permissions";
 import { ReorderDialog, type ReorderPart } from "./ReorderDialog";
 import type { Product } from "@/lib/types";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 interface LowStockRow {
   product: Product;
@@ -40,7 +41,7 @@ export function LowStockReport({ showCost }: { showCost: boolean }) {
     let active = true;
     listProductsAction()
       .then((rows) => {
-        if (active) setProducts(rows);
+        if (active) setProducts(isRefusal(rows) ? [] : rows);
       })
       .catch(() => {
         if (active) setProducts([]);

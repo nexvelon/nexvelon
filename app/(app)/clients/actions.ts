@@ -1,5 +1,6 @@
 "use server";
 
+import { requireModule } from "@/lib/permissions/module-access";
 import { revalidatePath } from "next/cache";
 import {
   createClient,
@@ -244,7 +245,8 @@ export async function getCurrentUserIsAdminAction(): Promise<
 > {
   try {
     const me = await getCurrentProfile();
-    return { ok: true, data: { isAdmin: me?.role === "Admin" } };
+    if (!me) return { ok: false, error: "You're not signed in." };
+    return { ok: true, data: { isAdmin: me.role === "Admin" } };
   } catch (e) {
     return fail(e);
   }
@@ -255,6 +257,7 @@ export async function getCurrentUserIsAdminAction(): Promise<
 export async function getPrimaryContactAction(
   clientId: string
 ): Promise<ActionResult<DbContact | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const contacts = await getContactsByClient(clientId);
     const primary = contacts.find((c) => c.is_primary) ?? null;
@@ -276,6 +279,7 @@ export async function getPrimaryContactAction(
 export async function listClientsAction(): Promise<
   ActionResult<DbClientWithCounts[]>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const rows = await getClients();
     return { ok: true, data: rows };
@@ -531,6 +535,7 @@ export async function hardDeleteClientAction(
 export async function listSitesAction(
   filters?: { clientId?: string; status?: DbSiteStatus; search?: string }
 ): Promise<ActionResult<DbSiteWithClient[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listSites(filters ?? {}) };
   } catch (e) {
@@ -796,6 +801,8 @@ function bulkContactRow(
 
 export interface BulkImportResult {
   ok: boolean;
+  /** PERM-ENFORCE-1 — set when the whole import is refused. */
+  error?: string;
   createdCount: number;
   skippedCount: number;
   errors: Array<{ rowNumber: number; legal_name: string; error: string }>;
@@ -819,6 +826,7 @@ export async function bulkImportClientsAction(
   if (me?.role !== "Admin") {
     return {
       ok: false,
+      error: me ? "Only admins can bulk import clients." : "You're not signed in.",
       createdCount: 0,
       skippedCount: rows.length,
       errors: [{ rowNumber: 0, legal_name: "", error: "Only admins can bulk import clients." }],

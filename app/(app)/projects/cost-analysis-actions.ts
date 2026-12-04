@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
+import { can } from "@/lib/permissions/resolve";
 
 // PROJ2-17 + PROJ2-21 — cost-code + margin-snapshot server actions.
 //
@@ -34,7 +35,7 @@ import {
   type JobConsumptionReconciliation,
 } from "@/lib/api/consumption-recon";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action, type Resource } from "@/lib/permissions";
+import { type Action, type Resource } from "@/lib/permissions";
 import type { DbCostCategory, DbCostCode, DbMarginSnapshot } from "@/lib/types/database";
 
 export type ActionResult<T = unknown> =
@@ -53,7 +54,7 @@ async function require(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), resource, action)) {
+  if (!(await can(resource, action))) {
     return { ok: false, error: "You don't have permission to do that." };
   }
   return { ok: true, actorId: me.id };
@@ -64,6 +65,7 @@ async function require(
 export async function listCostCodesAction(
   opts: { activeOnly?: boolean } = {}
 ): Promise<ActionResult<DbCostCode[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("projects", "view");
     if (!gate.ok) return gate;
@@ -79,6 +81,7 @@ export async function createCostCodeAction(input: {
   category: DbCostCategory;
   sortOrder?: number;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -94,6 +97,7 @@ export async function updateCostCodeAction(
   id: string,
   patch: { name?: string; category?: DbCostCategory; sortOrder?: number }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -109,6 +113,7 @@ export async function setCostCodeActiveAction(
   id: string,
   isActive: boolean
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -123,6 +128,7 @@ export async function setCostCodeActiveAction(
 export async function deleteCostCodeAction(
   id: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -139,6 +145,7 @@ export async function getCostBreakdownByCodeAction(scope: {
   jobId?: string;
   projectId?: string;
 }): Promise<ActionResult<CostCodeBreakdown>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -154,6 +161,7 @@ export async function getCostBreakdownByCodeAction(scope: {
 export async function getJobConsumptionReconciliationAction(
   jobId: string
 ): Promise<ActionResult<JobConsumptionReconciliation>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -170,6 +178,7 @@ export async function takeSnapshotAction(input: {
   jobId?: string | null;
   reason?: string | null;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -185,6 +194,7 @@ export async function listSnapshotsAction(scope: {
   jobId?: string;
   projectId?: string;
 }): Promise<ActionResult<DbMarginSnapshot[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -198,6 +208,7 @@ export async function getSnapshotTrendAction(scope: {
   jobId?: string;
   projectId?: string;
 }): Promise<ActionResult<SnapshotTrendPoint[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;
@@ -211,6 +222,7 @@ export async function deleteSnapshotAction(
   id: string,
   projectId: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("financials", "edit");
     if (!gate.ok) return gate;

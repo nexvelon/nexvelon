@@ -52,6 +52,7 @@ import type { ProjectDetail } from "@/lib/api/projects";
 import type { InvoiceListRow } from "@/lib/api/invoices";
 import type { ProjectCostRollup } from "@/lib/api/project-cost-rollup";
 import type { DbProjectCostCenter, DbTech } from "@/lib/types/database";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 const EMPTY_LABOUR: ProjectLabour = { entries: {}, totals: {} };
 
@@ -85,11 +86,16 @@ export function ProjectDetailView({
   const canInvoice = hasPermission(role, "financials", "edit");
 
   const [invoices, setInvoices] = useState<InvoiceListRow[]>([]);
+  // PERM-ENFORCE-1 — without financials the invoice read is refused; hide the
+  // section rather than show a misleading "No invoices yet.".
+  const [invoicesRefused, setInvoicesRefused] = useState(false);
   useEffect(() => {
     let active = true;
     listInvoicesForProjectAction(project.id)
       .then((rows) => {
-        if (active) setInvoices(rows);
+        if (!active) return;
+        if (isRefusal(rows)) setInvoicesRefused(true);
+        else setInvoices(rows);
       })
       .catch(() => {
         /* leave empty */
@@ -458,6 +464,7 @@ export function ProjectDetailView({
       </div>
 
       {/* Invoices */}
+      {!invoicesRefused && (
       <div>
         <div className="mb-2 flex items-center justify-between gap-2">
           <p className="nx-eyebrow-soft">
@@ -513,6 +520,7 @@ export function ProjectDetailView({
           )}
         </Card>
       </div>
+      )}
 
       {/* PROJ2-11 — task counts across the project (self-hides when none). */}
       <ProjectTasksCard projectId={project.id} />

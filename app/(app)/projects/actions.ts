@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // PROJ-1 — projects server actions. PROJ2-3: gates now live on the projects:*
 // resource — reads on projects:view, createProjectFromQuote on projects:create,
@@ -67,13 +67,13 @@ import {
 } from "@/lib/api/attachment-folders";
 import { canTransition } from "@/lib/projects/status-transitions";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 import type {
   DbProjectCostCenter,
   JobStatus,
   ProjectStatus,
 } from "@/lib/types/database";
 import type { Quote } from "@/lib/types";
+import type { Refusal } from "@/lib/permissions/refusal";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -93,7 +93,7 @@ async function requireProjectsView(): Promise<
   { ok: true; actorId: string } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "view")) {
+  if (!me || !(await can("projects", "view"))) {
     return { ok: false, error: "You don't have permission to view projects." };
   }
   return { ok: true, actorId: me.id };
@@ -103,7 +103,7 @@ async function requireProjectsCreate(): Promise<
   { ok: true; actorId: string } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "create")) {
+  if (!me || !(await can("projects", "create"))) {
     return { ok: false, error: "You don't have permission to create projects." };
   }
   return { ok: true, actorId: me.id };
@@ -113,23 +113,25 @@ async function requireProjectsEdit(): Promise<
   { ok: true; actorId: string } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "edit")) {
+  if (!me || !(await can("projects", "edit"))) {
     return { ok: false, error: "You don't have permission to edit projects." };
   }
   return { ok: true, actorId: me.id };
 }
 
-export async function listProjectsAction(): Promise<ProjectListRow[]> {
-  // PROJ2-3 — reads gate on projects:view. Signature is a bare array, so denial
-  // returns [] (no data leak) rather than an error object.
-  if (!(await requireProjectsView()).ok) return [];
+export async function listProjectsAction(): Promise<ProjectListRow[] | Refusal> {
+  // PROJ2-3 — reads gate on projects:view. PERM-ENFORCE-1: a denial is a refusal,
+  // not [] — an empty list is indistinguishable from "no projects".
+  const gate = await requireProjectsView();
+  if (!gate.ok) return gate;
   return listProjects();
 }
 
 export async function getProjectByIdAction(
   id: string
-): Promise<ProjectDetail | null> {
-  if (!(await requireProjectsView()).ok) return null;
+): Promise<ProjectDetail | null | Refusal> {
+  const gate = await requireProjectsView();
+  if (!gate.ok) return gate;
   return getProjectById(id);
 }
 
@@ -137,8 +139,9 @@ export async function getProjectByIdAction(
 // signature → [] on denial.
 export async function listJobsForProjectAction(
   projectId: string
-): Promise<DbJob[]> {
-  if (!(await requireProjectsView()).ok) return [];
+): Promise<DbJob[] | Refusal> {
+  const gate = await requireProjectsView();
+  if (!gate.ok) return gate;
   return listJobsForProject(projectId);
 }
 
@@ -225,8 +228,9 @@ export async function createProjectFromQuoteAction(
 export async function listProjectsForClientAction(
   clientId: string,
   opco: string
-): Promise<MergeCandidate[]> {
-  if (!(await requireProjectsView()).ok) return [];
+): Promise<MergeCandidate[] | Refusal> {
+  const gate = await requireProjectsView();
+  if (!gate.ok) return gate;
   if (!clientId) return [];
   return listProjectsForClient(clientId, opco);
 }
@@ -234,8 +238,9 @@ export async function listProjectsForClientAction(
 // PROJ2-5 — projects on a site, for the quote intended-conversion-target chooser.
 export async function listProjectsForSiteAction(
   siteId: string
-): Promise<MergeCandidate[]> {
-  if (!(await requireProjectsView()).ok) return [];
+): Promise<MergeCandidate[] | Refusal> {
+  const gate = await requireProjectsView();
+  if (!gate.ok) return gate;
   if (!siteId) return [];
   return listProjectsForSite(siteId);
 }

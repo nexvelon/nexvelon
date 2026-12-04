@@ -65,6 +65,14 @@ describe("Device Register gating", () => {
     for (const fn of Object.values(h.api)) expect(fn).not.toHaveBeenCalled();
   });
 
+  it("PERM-ENFORCE-1: full projects permissions but no Devices module → refused (the NAV-1 gap)", async () => {
+    h.grants = new Set(["projects:view", "projects:edit", "projects:delete"]);
+    for (const call of Object.values(callAll())) {
+      expect(await call()).toEqual({ ok: false, error: "You don't have access to Devices." });
+    }
+    for (const fn of Object.values(h.api)) expect(fn).not.toHaveBeenCalled();
+  });
+
   it("signed out is refused", async () => {
     h.signedIn = false;
     h.grants = new Set(["projects:view", "projects:edit", "projects:delete"]);
@@ -72,7 +80,7 @@ describe("Device Register gating", () => {
   });
 
   it("projects:view allows reads only", async () => {
-    h.grants = new Set(["projects:view"]);
+    h.grants = new Set(["devices:view", "projects:view"]);
     const c = callAll();
     expect((await c.list()).ok).toBe(true);
     expect((await c.get()).ok).toBe(true);
@@ -84,7 +92,7 @@ describe("Device Register gating", () => {
   });
 
   it("projects:edit allows create, edit, floors and import, but not removal", async () => {
-    h.grants = new Set(["projects:view", "projects:edit"]);
+    h.grants = new Set(["devices:view", "projects:view", "projects:edit"]);
     const c = callAll();
     for (const k of ["create", "update", "floor", "preview", "commit"] as const) {
       expect((await c[k]()).ok).toBe(true);
@@ -95,20 +103,20 @@ describe("Device Register gating", () => {
   });
 
   it("projects:delete allows removal", async () => {
-    h.grants = new Set(["projects:delete"]);
+    h.grants = new Set(["devices:view", "projects:delete"]);
     expect((await removeDeviceAction("d1")).ok).toBe(true);
     expect(h.api.removeDevice).toHaveBeenCalledWith("d1", "u1");
   });
 
   it("validates before writing: a device needs a label and a site", async () => {
-    h.grants = new Set(["projects:edit"]);
+    h.grants = new Set(["devices:view", "projects:edit"]);
     expect((await createDeviceAction({ siteId: "", projectId: null, fields: { label: "X" } })).ok).toBe(false);
     expect((await createDeviceAction({ siteId: "s1", projectId: null, fields: { label: "  " } })).ok).toBe(false);
     expect(h.api.createDevice).not.toHaveBeenCalled();
   });
 
   it("refuses an oversized import file before planning it", async () => {
-    h.grants = new Set(["projects:edit"]);
+    h.grants = new Set(["devices:view", "projects:edit"]);
     const rows = Array.from({ length: 5002 }, () => ["a", "b"]);
     const r = await previewDeviceImportAction({ siteId: "s1", rows });
     expect(r.ok).toBe(false);

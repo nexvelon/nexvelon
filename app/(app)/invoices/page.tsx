@@ -38,10 +38,12 @@ import {
   STATUS_TONE,
 } from "@/components/modules/invoices/shared";
 import { isOverdue } from "@/lib/invoice-status";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 export default function InvoicesListPage() {
   const router = useRouter();
   const [rows, setRows] = useState<InvoiceListRow[]>([]);
+  const [refusal, setRefusal] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<string>("All");
 
@@ -49,7 +51,13 @@ export default function InvoicesListPage() {
     let active = true;
     listInvoicesAction()
       .then((data) => {
-        if (active) setRows(data);
+        if (!active) return;
+        // PERM-ENFORCE-1 — a refusal is not "no invoices": say so.
+        if (isRefusal(data)) {
+          setRefusal(data.error);
+          return;
+        }
+        setRows(data);
       })
       .catch(() => {
         /* leave empty */
@@ -149,9 +157,11 @@ export default function InvoicesListPage() {
                   colSpan={7}
                   className="text-muted-foreground py-8 text-center text-sm"
                 >
-                  {rows.length === 0
-                    ? "No invoices yet. Open a project and choose Create invoice."
-                    : "No invoices match your filters."}
+                  {refusal
+                    ? refusal
+                    : rows.length === 0
+                      ? "No invoices yet. Open a project and choose Create invoice."
+                      : "No invoices match your filters."}
                 </TableCell>
               </TableRow>
             ) : (

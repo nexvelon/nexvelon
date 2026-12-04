@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
+import { can } from "@/lib/permissions/resolve";
 
 // PROJ2-20 — schedule server actions. Reads gate projects:view; mutations
 // projects:edit. Revalidate the project + job paths. Cycle/duplicate/cross-
@@ -31,7 +32,7 @@ import {
 import { getProjectResourceLoad } from "@/lib/api/resources";
 import type { ResourceLoad } from "@/lib/gantt/resource-load";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action } from "@/lib/permissions";
+import { type Action } from "@/lib/permissions";
 import type {
   DbMilestoneStatus,
   DbScheduleMilestone,
@@ -55,7 +56,7 @@ async function require(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), "projects", action)) {
+  if (!(await can("projects", action))) {
     return { ok: false, error: "You don't have permission to manage this project." };
   }
   return { ok: true, actorId: me.id };
@@ -71,6 +72,7 @@ function rp(projectId: string, jobId?: string | null): void {
 export async function getProjectScheduleAction(
   projectId: string
 ): Promise<ActionResult<ProjectSchedule>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -84,6 +86,7 @@ export async function listMilestonesAction(scope: {
   projectId?: string;
   jobId?: string;
 }): Promise<ActionResult<DbScheduleMilestone[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -99,6 +102,7 @@ export async function listMilestonesAction(scope: {
 export async function getProjectGanttAction(
   projectId: string
 ): Promise<ActionResult<ProjectGantt>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -111,6 +115,7 @@ export async function getProjectGanttAction(
 export async function listBaselinesAction(
   projectId: string
 ): Promise<ActionResult<DbScheduleBaseline[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -123,6 +128,7 @@ export async function listBaselinesAction(
 export async function getBaselineTasksAction(
   baselineId: string
 ): Promise<ActionResult<DbScheduleBaselineTask[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
@@ -140,10 +146,11 @@ export async function getProjectResourceLoadAction(
   from: string,
   to: string
 ): Promise<ActionResult<ResourceLoad>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me) return { ok: false, error: "You're not signed in." };
-    if (!hasPermission(adaptRole(me.role), "scheduling", "view")) {
+    if (!(await can("scheduling", "view"))) {
       return { ok: false, error: "You don't have permission to view scheduling." };
     }
     return { ok: true, data: await getProjectResourceLoad(projectId, from, to) };
@@ -160,6 +167,7 @@ export async function setJobPlannedDatesAction(
   plannedStart: string | null,
   plannedEnd: string | null
 ): Promise<ActionResult<{ jobId: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -174,6 +182,7 @@ export async function setJobPlannedDatesAction(
 export async function createMilestoneAction(
   input: Omit<CreateMilestoneInput, "actorId">
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -190,6 +199,7 @@ export async function updateMilestoneAction(
   projectId: string,
   patch: { title?: string; targetDate?: string; notes?: string | null }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -206,6 +216,7 @@ export async function setMilestoneStatusAction(
   projectId: string,
   status: DbMilestoneStatus
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -221,6 +232,7 @@ export async function deleteMilestoneAction(
   id: string,
   projectId: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -237,6 +249,7 @@ export async function addDependencyAction(
   dependsOnJobId: string,
   projectId: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -252,6 +265,7 @@ export async function removeDependencyAction(
   id: string,
   projectId: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -274,6 +288,7 @@ export async function addTaskDependencyAction(
   },
   projectId: string
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -289,6 +304,7 @@ export async function removeTaskDependencyAction(
   id: string,
   projectId: string
 ): Promise<ActionResult<{ removed: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
@@ -303,6 +319,7 @@ export async function removeTaskDependencyAction(
 export async function captureBaselineAction(
   input: { projectId: string; name: string; notes?: string | null }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await require("edit");
     if (!gate.ok) return gate;
