@@ -52,6 +52,20 @@ Each line is scoped to a single Claude Code paste.
   open P0 items. (SEC-2 #392 additionally shipped vendor-banking encryption + PO
   document-cost gates — the two field gates SEC-1 recorded for follow-up.)
 
+- **✅ DATA-FIX-1 (2026-12-04, migration 0144): duplicate quote numbers.**
+  - Cause: the new-quote screen rebuilt its quote (new id, same number) on every autosave
+    revalidation, and the generator was an RLS-blind MAX+1 with no reservation.
+  - Now there is an atomic SECURITY DEFINER counter and a business-wide taken check. The server
+    owns the number after creation, and there is no "save with duplicate". PO numbers are UNIQUE.
+  - Nothing was renumbered. Findings and the side-by-side: `docs/DATA_FIX_1_QUOTE_NUMBERS.md`.
+  - **Open (Jay):**
+    - choose which Q-260720 / Q-260722 quote gets a new number (recommended: `q-0gahmivm`, the
+      $0 Excelligent twin);
+    - then build the renumber with an old-number field that search covers, and add
+      `UNIQUE (number)` on quotes. **(M)**
+  - **Follow-up:** move the work-order, RMA and inventory-count numbers (MAX+1 under row
+    security) to counters. **(M)**
+
 ### P1 — designed, materially absent, commercially matters
 
 - ~~RECUR-1 — recurring revenue~~ **✅ SHIPPED (PR #396).** `service_contracts` +

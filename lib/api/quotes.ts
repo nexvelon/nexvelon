@@ -164,9 +164,9 @@ export async function upsertQuote(quote: Quote): Promise<Quote> {
   return toQuote(data as QuoteRow);
 }
 
-// 0089 — mint the next sequential quote number (Q-10000, Q-10001, …) via the
-// plpgsql RPC, which scans the max existing Q-<digits> and returns +1. Used by
-// new-quote creation and duplicateQuoteAction so numbers stay sequential.
+// Mint the next sequential quote number (Q-10000, Q-10001, …). Since DATA-FIX-1
+// (0144) the RPC takes it from an atomic counter across ALL quotes, so every
+// call returns a number no other call gets — even for a rep who sees few quotes.
 export async function mintQuoteNumber(): Promise<string> {
   const supabase = await db();
   const { data, error } = await supabase.rpc("next_sequential_quote_number");
@@ -174,20 +174,24 @@ export async function mintQuoteNumber(): Promise<string> {
   return String(data);
 }
 
-/** Another quote (≠ excludeId) already using `number`, if any — duplicate check. */
-export async function findQuoteIdByNumber(
+/**
+ * DATA-FIX-1 — is `number` already used by another quote (≠ excludeId)?
+ * Checked ACROSS THE BUSINESS by a SECURITY DEFINER function (0144): a plain
+ * select is filtered by row security, so a rep would only see their own quotes
+ * and miss a clash with anyone else's. Returns a yes/no only — never the other
+ * quote's id, which the caller may not be allowed to see.
+ */
+export async function quoteNumberTaken(
   number: string,
   excludeId: string
-): Promise<string | null> {
+): Promise<boolean> {
   const supabase = await db();
-  const { data, error } = await supabase
-    .from("quotes")
-    .select("id")
-    .eq("number", number)
-    .neq("id", excludeId)
-    .limit(1);
-  if (error) throw new Error(`findQuoteIdByNumber: ${error.message}`);
-  return (data?.[0]?.id as string | undefined) ?? null;
+  const { data, error } = await supabase.rpc("nx_quote_number_taken", {
+    p_number: number,
+    p_exclude_id: excludeId,
+  });
+  if (error) throw new Error(`quoteNumberTaken: ${error.message}`);
+  return data === true;
 }
 
 // Targeted field updates. These patch the jsonb `data` blob (source of truth)

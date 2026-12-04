@@ -116,6 +116,17 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Quotes — two quotes can no longer share a number (DATA-FIX-1)
+
+- **Every new quote gets its own number.** A new quote could save a second, empty copy of itself
+  under the same number. That is how two Q-260720 quotes appeared.
+- **You can't give a quote a number another quote already uses.** The "Save with duplicate"
+  option is gone; you're asked to choose a different number.
+- **Duplicating a quote from the list gives the copy the next quote number**, not a date-time
+  number.
+- **No existing quote was changed.** The two pairs that already share a number (Q-260720 and
+  Q-260722) are waiting for Jay to choose which quote in each pair gets a new number.
+
 ### Security — a hidden module can't be reached another way either (PERM-ENFORCE-1)
 
 - **If a module is hidden from your sidebar, the app now refuses it everywhere, not just on its

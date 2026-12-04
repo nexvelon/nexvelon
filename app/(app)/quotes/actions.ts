@@ -15,7 +15,7 @@ import {
   listProjectsReferencingQuote,
   upsertQuote,
   mintQuoteNumber,
-  findQuoteIdByNumber,
+  quoteNumberTaken,
   updateQuoteNumber,
   updateQuoteDate,
 } from "@/lib/api/quotes";
@@ -308,6 +308,20 @@ export async function upsertQuoteAction(
     }
     if (!isAdmin && !quote.siteId) {
       return { ok: false, error: "Choose one of the sites assigned to you before this quote can be saved." };
+    }
+
+    // DATA-FIX-1 — the quote NUMBER is server-owned once a quote exists: only
+    // updateQuoteNumberAction (which refuses a number already in use) changes it,
+    // so an ordinary save can never write a duplicate. On create, a number another
+    // quote already uses (a re-rendered builder, a stale screen, an old local copy)
+    // is replaced by a freshly minted one rather than saved as a second copy.
+    if (prior) {
+      quote = { ...quote, number: prior.number };
+    } else {
+      const wanted = (quote.number ?? "").trim();
+      if (!wanted || (await quoteNumberTaken(wanted, quote.id))) {
+        quote = { ...quote, number: await mintQuoteNumber() };
+      }
     }
 
     // SEC-1 — a redacted caller (no viewMargin/viewInternal) never received the
@@ -833,16 +847,26 @@ function isValidQuoteNumber(n: string): boolean {
   return /^Q-\d+$/.test(n) || /^[A-Z]{1,4}-.+$/.test(n);
 }
 
-// Edit a quote's number. Gated on quotes:edit. Duplicate numbers are allowed but
-// require an explicit `force` (after the UI confirms), so a clash is a conscious
-// choice — the /reports/duplicate-quote-numbers page surfaces any that exist.
+// DATA-FIX-1 — mint a quote number for a new quote. Called ONCE by the new-quote
+// screen when it opens (not by the page's server render, which re-runs on every
+// revalidation and used to burn a number each time). Gated on quotes:create.
+export async function mintQuoteNumberAction(): Promise<ActionResult<string>> {
+  try {
+    const gate = await requireQuotesPermission("create");
+    if (!gate.ok) return { ok: false, error: "forbidden" };
+    return { ok: true, data: await mintQuoteNumber() };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// Edit a quote's number. Gated on quotes:edit. DATA-FIX-1: a number already used
+// by another quote is REFUSED — there is no override. The check sees every quote
+// in the business (not only the caller's), and the refusal names no other quote.
 export async function updateQuoteNumberAction(input: {
   quoteId: string;
   newNumber: string;
-  force?: boolean;
-}): Promise<
-  { ok: true } | { ok: false; error: string; existing_quote_id?: string }
-> {
+}): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     const gate = await requireQuotesPermission("edit");
     if (!gate.ok) return { ok: false, error: "forbidden" };
@@ -852,15 +876,8 @@ export async function updateQuoteNumberAction(input: {
       return { ok: false, error: "invalid_format" };
     }
 
-    if (!input.force) {
-      const existing = await findQuoteIdByNumber(num, input.quoteId);
-      if (existing) {
-        return {
-          ok: false,
-          error: "duplicate_exists",
-          existing_quote_id: existing,
-        };
-      }
+    if (await quoteNumberTaken(num, input.quoteId)) {
+      return { ok: false, error: "duplicate_exists" };
     }
 
     await updateQuoteNumber(input.quoteId, num);

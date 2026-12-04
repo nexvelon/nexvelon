@@ -1,5 +1,5 @@
 // updateQuoteNumberAction — quotes:edit gate, format validation, duplicate
-// detection with a force override. Real permissions matrix; mocked API + auth +
+// refusal (DATA-FIX-1: no override, and the other quote's id is never returned). Real permissions matrix; mocked API + auth +
 // audit. Mirrors saveQuoteAction-target.test.ts's mock set (this actions file
 // pulls in several modules transitively).
 
@@ -12,7 +12,8 @@ const h = vi.hoisted(() => ({
     status: string;
     email: string;
   } | null,
-  existingId: null as string | null,
+  taken: false,
+  takenArgs: [] as unknown[],
   updateQuoteNumber: vi.fn(async () => {}),
 }));
 
@@ -23,7 +24,10 @@ vi.mock("@/lib/api/quotes", () => ({
   listProjectsReferencingQuote: vi.fn(),
   deleteQuote: vi.fn(),
   mintQuoteNumber: vi.fn(),
-  findQuoteIdByNumber: async () => h.existingId,
+  quoteNumberTaken: async (...args: unknown[]) => {
+    h.takenArgs = args;
+    return h.taken;
+  },
   updateQuoteNumber: h.updateQuoteNumber,
   updateQuoteDate: vi.fn(),
 }));
@@ -52,7 +56,8 @@ import { updateQuoteNumberAction } from "@/app/(app)/quotes/actions";
 
 beforeEach(() => {
   h.profile = { id: "u1", role: "Admin", status: "Active", email: "u1@x.co" };
-  h.existingId = null;
+  h.taken = false;
+  h.takenArgs = [];
   h.updateQuoteNumber.mockClear();
 });
 
@@ -64,26 +69,23 @@ describe("updateQuoteNumberAction", () => {
     expect(h.updateQuoteNumber).not.toHaveBeenCalled();
   });
 
-  it("returns duplicate_exists + existing_quote_id without force", async () => {
-    h.existingId = "q2";
+  it("refuses a number another quote uses, naming no other quote", async () => {
+    h.taken = true;
     const res = await updateQuoteNumberAction({ quoteId: "q1", newNumber: "Q-10001" });
-    expect(res.ok).toBe(false);
-    if (!res.ok) {
-      expect(res.error).toBe("duplicate_exists");
-      expect(res.existing_quote_id).toBe("q2");
-    }
+    expect(res).toEqual({ ok: false, error: "duplicate_exists" });
+    expect(h.takenArgs).toEqual(["Q-10001", "q1"]); // excludes the quote itself
     expect(h.updateQuoteNumber).not.toHaveBeenCalled();
   });
 
-  it("writes anyway with force, even when a duplicate exists", async () => {
-    h.existingId = "q2";
+  it("has no force override: an extra force flag still cannot write a duplicate", async () => {
+    h.taken = true;
     const res = await updateQuoteNumberAction({
       quoteId: "q1",
       newNumber: "Q-10001",
       force: true,
-    });
-    expect(res.ok).toBe(true);
-    expect(h.updateQuoteNumber).toHaveBeenCalledWith("q1", "Q-10001");
+    } as unknown as { quoteId: string; newNumber: string });
+    expect(res.ok).toBe(false);
+    expect(h.updateQuoteNumber).not.toHaveBeenCalled();
   });
 
   it("succeeds for a unique sequential number", async () => {

@@ -67,7 +67,7 @@ vi.mock("@/lib/api/quotes", () => ({
   listQuotes: vi.fn(),
   listProjectsReferencingQuote: vi.fn(),
   deleteQuote: vi.fn(),
-  findQuoteIdByNumber: vi.fn(),
+  quoteNumberTaken: vi.fn(async () => false),
   updateQuoteNumber: vi.fn(),
   updateQuoteDate: vi.fn(),
 }));

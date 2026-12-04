@@ -21,6 +21,8 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api/quotes", () => ({
+  quoteNumberTaken: async () => false,
+  mintQuoteNumber: async () => "Q-10050",
   getQuoteById: async () => h.prior,
   upsertQuote: h.upsertQuote,
   listQuotes: vi.fn(),

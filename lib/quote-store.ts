@@ -215,6 +215,15 @@ export function upsertQuote(quote: Quote): void {
       // SCOPE-1 / §2.8 — a refused save must be visible, never a silent "Saved".
       console.error("[quote-store] upsert persist failed:", res.error);
       toast.error("This quote wasn't saved", { description: res.error });
+      return;
+    }
+    // DATA-FIX-1 — the server owns the number (it may have minted a fresh one on
+    // create); keep the cached copy in step so lists show the stored number.
+    if (res.data.number !== quote.number) {
+      cache = cache.map((q) =>
+        q.id === quote.id ? { ...q, number: res.data.number } : q
+      );
+      notify();
     }
   });
 }
