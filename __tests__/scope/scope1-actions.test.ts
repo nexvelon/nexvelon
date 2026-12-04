@@ -2,7 +2,7 @@
 //   • upsertQuoteAction had NO permission check (anyone could create, edit or
 //     approve any quote). Now: create/edit need the permission, approve is Admin-only,
 //     a non-Admin quote must be on a site, and an RLS refusal reads plainly.
-//   • client/site/contact create had no gate. Now only clients:create (Admin) may.
+//   • client/site/contact create had no gate. Now clients:create / sites:create (SCOPE-3).
 //   • "Who can see this site" is Admin-only and every grant/revoke is audited (§5).
 //   • The scope banner says why a list is short or empty (§2.8).
 
@@ -201,17 +201,20 @@ describe("upsertQuoteAction — was ungated", () => {
   });
 });
 
-describe("clients and sites — reps can't create", () => {
-  it("a rep can't create a client, and is told why", async () => {
+describe("clients and sites — create needs the permission (SCOPE-3: reps hold it)", () => {
+  it("a role without clients:create can't create a client, and is told why", async () => {
+    as("Technician");
     const res = await createClientAction({ name: "Sneaky Co" } as never);
     expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toMatch(/Only an Admin can add clients and sites/);
+    if (!res.ok) expect(res.error).toBe("You don't have permission to add clients.");
     expect(h.createdClients).toEqual([]);
   });
 
-  it("a rep can't create a site", async () => {
+  it("a role without sites:create can't create a site", async () => {
+    as("Technician");
     const res = await createSiteAction({ client_id: "c1", name: "Sneaky site" } as never);
     expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.error).toBe("You don't have permission to add sites.");
     expect(h.createdSites).toEqual([]);
   });
 

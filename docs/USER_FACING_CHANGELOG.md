@@ -116,6 +116,17 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Clients — Sales Reps can add their own clients and sites (SCOPE-3)
+
+- **Sales Reps can now add a client, and see it straight away.** A client you add is visible to
+  you even before it has a site.
+- **Sales Reps can add a site to a client they can see, and are given that site automatically.**
+  It shows up under "Who can see this site", where an Admin can remove it like any other.
+- **Reps still see only their own work.** A rep sees the clients they added and the sites they
+  hold, not other reps' clients, and none of the clients that already existed.
+- **"Add client" and "Add site" are now two separate permissions** in Users & Permissions, so
+  each can be turned on or off per role or per person.
+
 ### Quotes — two quotes can no longer share a number (DATA-FIX-1)
 
 - **Every new quote gets its own number.** A new quote could save a second, empty copy of itself

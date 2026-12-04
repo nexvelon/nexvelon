@@ -363,7 +363,7 @@ export function ClientsView({ clients }: Props) {
               Export
             </button>
             {InviteButton}
-            <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+            <Can resource="clients" action="create" fallback={<NoCreateReason what="clients" />}>
               <button
                 type="button"
                 onClick={() => router.push("/clients/new")}

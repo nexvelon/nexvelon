@@ -178,7 +178,7 @@ export function SitesView({ initialSites, clients }: Props) {
         title="Sites"
         description="Every operating site across all clients"
         actions={
-          <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+          <Can resource="sites" action="create" fallback={<NoCreateReason what="sites" />}>
             <button
               type="button"
               onClick={() => router.push("/sites/new")}

@@ -325,6 +325,8 @@ export interface DbSite {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  // SCOPE-3 (migration 0145) — who added the site; NULL on sites that existed before.
+  created_by: string | null;
 }
 
 export type DbSiteInsert = {
@@ -389,6 +391,8 @@ export type DbSiteInsert = {
   gc_last_name?: string | null;
   gc_phone?: string | null;
   gc_email?: string | null;
+  // SCOPE-3 — stamped by createSiteAction from the session; never taken from the browser.
+  created_by?: string | null;
 };
 
 export type DbSiteUpdate = Partial<DbSiteInsert>;

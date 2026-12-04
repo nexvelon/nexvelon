@@ -33,7 +33,7 @@ export function SitesPane({
       <div className="lg:col-span-2 space-y-3">
         <div className="flex items-center justify-between">
           <p className="nx-eyebrow">Sites</p>
-          <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+          <Can resource="sites" action="create" fallback={<NoCreateReason what="sites" />}>
             <button
               type="button"
               onClick={onAddSite}
