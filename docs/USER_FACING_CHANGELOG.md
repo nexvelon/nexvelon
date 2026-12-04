@@ -116,6 +116,27 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Dashboard — everyone except Admins sees their own numbers (DASH-1)
+
+- **Your dashboard now shows your own figures**, not the company's:
+  - Open quotes and Quotes by status count only quotes you own.
+  - Active projects counts only projects you manage or created.
+  - Recent activity shows only what you did.
+  - Alerts cover only your own projects.
+  All of it stays within the sites assigned to you. Two reps on the same site
+  each see their own numbers.
+- **Company-wide figures are removed from your dashboard**, not shown as 0:
+  - revenue, cash, receivables, payables, deposits, WIP, HST and margin;
+  - the revenue trend and top clients;
+  - inventory health and technician utilization;
+  - subcontractor compliance, today's dispatch and certification alerts.
+  A note at the top explains what you're seeing, and that a 0 means you have
+  none yet.
+- **Admins see the whole business, as before.**
+- **Admins choose who sees company-wide figures.** In Users & Permissions →
+  Role Baselines, tick **Dashboard → View all** for a role, or set it for one
+  person from their permissions. It takes effect on their next page load.
+
 ### Sites — give several people and roles access in one go (SCOPE-1B)
 
 - **"Who can see this site" now takes several picks at once.** Choose any mix of

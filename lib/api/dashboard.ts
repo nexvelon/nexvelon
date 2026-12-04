@@ -47,6 +47,27 @@ async function db() {
   return createSupabaseServerClient();
 }
 
+// DASH-1 — "own figures": a dashboard figure counts only records the viewer OWNS,
+// on top of SCOPE-1's site scope (every read here goes through the session, so
+// RLS already bounds rows to the viewer's sites). null = company-wide.
+//   • quote   — quotes.owner_id (the quote's owner; ownerId in the blob)
+//   • project — projects.pm_user_id (assigned PM) OR projects.created_by
+//   • activity — activity_log.actor_id (what the viewer did)
+// Project-derived alerts (tasks, deficiencies, milestones, bonds, warranties)
+// follow the viewer's own projects.
+export type Owner = string | null;
+
+/** Projects the viewer manages or created (site-bounded by RLS). */
+export async function ownProjectIds(owner: string): Promise<Set<string>> {
+  const supabase = await db();
+  const { data, error } = await supabase
+    .from("projects")
+    .select("id")
+    .or(`pm_user_id.eq.${owner},created_by.eq.${owner}`);
+  if (error) throw new Error(`dashboard/ownProjectIds: ${error.message}`);
+  return new Set(((data ?? []) as { id: string }[]).map((r) => r.id));
+}
+
 // The DB status set for "active" (open) projects — the same set
 // getProjectFinancialSummaries uses. Closed/cancelled are excluded.
 const ACTIVE_PROJECT_STATUSES = ["active", "on_hold", "substantially_complete"];
@@ -93,15 +114,17 @@ export interface DashboardKpis {
   };
 }
 
-async function activeProjectsSummary(): Promise<{
+async function activeProjectsSummary(owner: Owner): Promise<{
   active_projects: number;
   active_contract_value: number;
 }> {
   const supabase = await db();
-  const { data, error } = await supabase
+  let q = supabase
     .from("projects")
     .select("contract_value")
     .in("status", ACTIVE_PROJECT_STATUSES);
+  if (owner) q = q.or(`pm_user_id.eq.${owner},created_by.eq.${owner}`);
+  const { data, error } = await q;
   if (error) throw new Error(`dashboard/activeProjects: ${error.message}`);
   const rows = (data ?? []) as { contract_value: number | null }[];
   return {
@@ -110,12 +133,12 @@ async function activeProjectsSummary(): Promise<{
   };
 }
 
-async function openQuotesSummary(): Promise<{
+async function openQuotesSummary(owner: Owner): Promise<{
   open_quotes: number;
   open_quotes_value: number;
 }> {
   const quotes = await listQuotes();
-  const open = quotes.filter((q) => OPEN_QUOTE_STATUSES.has(q.status));
+  const open = quotes.filter((q) => OPEN_QUOTE_STATUSES.has(q.status) && (!owner || q.ownerId === owner));
   return {
     open_quotes: open.length,
     open_quotes_value: round2(open.reduce((s, q) => s + Number(q.total ?? 0), 0)),
@@ -130,7 +153,10 @@ export async function getDashboardKpis(input: {
   compareFrom?: string;
   compareTo?: string;
   tiers: DashboardTiers;
+  /** DASH-1 — null = company-wide; a user id = that user's own figures. */
+  owner?: Owner;
 }): Promise<DashboardKpis> {
+  const owner = input.owner ?? null;
   const today = businessDateISO();
   const finRange = { from: input.from, to: input.to };
   const { tiers } = input;
@@ -147,8 +173,8 @@ export async function getDashboardKpis(input: {
     tiers.financialEdit ? getWipPortfolio() : null,
     tiers.financialEdit ? getHstNetPosition(finRange) : null,
     tiers.financialEdit ? getPnlPortfolio() : null,
-    tiers.projects ? activeProjectsSummary() : null,
-    tiers.quotes ? openQuotesSummary() : null,
+    tiers.projects ? activeProjectsSummary(owner) : null,
+    tiers.quotes ? openQuotesSummary(owner) : null,
     wantCompare ? getRevenueSummary({ from: input.compareFrom, to: input.compareTo }) : null,
   ]);
 
@@ -222,7 +248,7 @@ export interface OverdueTaskItem {
   days_overdue: number;
 }
 
-export async function getPortfolioOverdueTasks(): Promise<{
+export async function getPortfolioOverdueTasks(projectIds?: ReadonlySet<string>): Promise<{
   count: number;
   items: OverdueTaskItem[];
 }> {
@@ -236,7 +262,9 @@ export async function getPortfolioOverdueTasks(): Promise<{
     .lt("due_date", today) // due TODAY is not overdue (matches isOverdue)
     .order("due_date", { ascending: true });
   if (error) throw new Error(`getPortfolioOverdueTasks: ${error.message}`);
-  const rows = (data ?? []) as { id: string; title: string; project_id: string; due_date: string }[];
+  const rows = ((data ?? []) as { id: string; title: string; project_id: string; due_date: string }[]).filter(
+    (r) => !projectIds || projectIds.has(r.project_id)
+  );
   const labels = await projectLabels(supabase, rows.map((r) => r.project_id));
   return {
     count: rows.length,
@@ -250,7 +278,7 @@ export async function getPortfolioOverdueTasks(): Promise<{
   };
 }
 
-export async function getPortfolioDeficiencies(): Promise<{
+export async function getPortfolioDeficiencies(projectIds?: ReadonlySet<string>): Promise<{
   open: number;
   safety_open: number;
   projects_affected: number;
@@ -261,9 +289,9 @@ export async function getPortfolioDeficiencies(): Promise<{
     .from("job_deficiencies")
     .select("project_id, status, severity, due_date");
   if (error) throw new Error(`getPortfolioDeficiencies: ${error.message}`);
-  const rows = (data ?? []) as {
+  const rows = ((data ?? []) as {
     project_id: string; status: DbDeficiencyStatus; severity: DbDeficiencySeverity; due_date: string | null;
-  }[];
+  }[]).filter((r) => !projectIds || projectIds.has(r.project_id));
   const counts = summarizeDeficiencies(
     rows.map((r) => ({ status: r.status, severity: r.severity, due_date: r.due_date })),
     today
@@ -285,7 +313,7 @@ export interface UpcomingMilestoneItem {
   days_until: number;
 }
 
-export async function getUpcomingMilestones(opts: { days?: number } = {}): Promise<{
+export async function getUpcomingMilestones(opts: { days?: number; projectIds?: ReadonlySet<string> } = {}): Promise<{
   items: UpcomingMilestoneItem[];
 }> {
   const supabase = await db();
@@ -299,7 +327,9 @@ export async function getUpcomingMilestones(opts: { days?: number } = {}): Promi
     .lte("target_date", to)
     .order("target_date", { ascending: true });
   if (error) throw new Error(`getUpcomingMilestones: ${error.message}`);
-  const rows = (data ?? []) as { id: string; title: string; project_id: string; target_date: string }[];
+  const rows = ((data ?? []) as { id: string; title: string; project_id: string; target_date: string }[]).filter(
+    (r) => !opts.projectIds || opts.projectIds.has(r.project_id)
+  );
   const labels = await projectLabels(supabase, rows.map((r) => r.project_id));
   return {
     items: rows.map((r) => ({
@@ -320,18 +350,19 @@ export interface RecentActivityItem {
   actor_name: string | null;
 }
 
-export async function getRecentActivity(opts: { limit?: number } = {}): Promise<{
+export async function getRecentActivity(opts: { limit?: number; owner?: Owner } = {}): Promise<{
   items: RecentActivityItem[];
 }> {
   const supabase = await db();
-  const { data, error } = await supabase
+  let q = supabase
     .from("activity_log")
     .select("id, entity_type, action, actor_id, created_at")
     // SNAP-1 — the daily system balance-snapshot audit rows are for the audit log,
     // not the user-facing "Recent activity" widget.
-    .neq("entity_type", "balance_snapshot")
-    .order("created_at", { ascending: false })
-    .limit(opts.limit ?? 15);
+    .neq("entity_type", "balance_snapshot");
+  // DASH-1 — own figures: only what the viewer did.
+  if (opts.owner) q = q.eq("actor_id", opts.owner);
+  const { data, error } = await q.order("created_at", { ascending: false }).limit(opts.limit ?? 15);
   if (error) throw new Error(`getRecentActivity: ${error.message}`);
   const rows = (data ?? []) as (Pick<DbActivityLog, "id" | "entity_type" | "action" | "actor_id" | "created_at">)[];
 
@@ -389,17 +420,26 @@ export interface DashboardAlerts {
 
 export async function getDashboardAlerts(input: {
   tiers: DashboardAlertsTiers;
+  /** DASH-1 — null = company-wide. A user id = own figures: the project blocks
+   *  cover only their own projects, and the company-wide blocks (subcontractor
+   *  compliance, today's dispatch, technician certifications) aren't sent at all. */
+  owner?: Owner;
 }): Promise<DashboardAlerts> {
-  const { tiers } = input;
+  const owner = input.owner ?? null;
+  const tiers: DashboardAlertsTiers = owner
+    ? { subs: false, projects: input.tiers.projects, scheduling: false }
+    : input.tiers;
   const today = businessDateISO();
+  const mine = owner && tiers.projects ? await ownProjectIds(owner) : undefined;
+  const onMine = <T extends { project_id: string }>(rows: T[]) => (mine ? rows.filter((r) => mine.has(r.project_id)) : rows);
 
   const [compliance, bonds, warranties, tasks, defs, milestones, board, certAlerts] = await Promise.all([
     tiers.subs ? getComplianceRisk() : null,
-    tiers.projects ? getBondAlerts() : null,
-    tiers.projects ? getExpiringWarranties() : null,
-    tiers.projects ? getPortfolioOverdueTasks() : null,
-    tiers.projects ? getPortfolioDeficiencies() : null,
-    tiers.projects ? getUpcomingMilestones({ days: 14 }) : null,
+    tiers.projects ? getBondAlerts().then(onMine) : null,
+    tiers.projects ? getExpiringWarranties().then(onMine) : null,
+    tiers.projects ? getPortfolioOverdueTasks(mine) : null,
+    tiers.projects ? getPortfolioDeficiencies(mine) : null,
+    tiers.projects ? getUpcomingMilestones({ days: 14, projectIds: mine }) : null,
     tiers.scheduling
       ? getDispatchBoard({ from: `${today}T00:00:00.000Z`, to: `${today}T23:59:59.999Z` })
       : null,
@@ -454,8 +494,8 @@ export interface QuotesByStatus {
   open_pipeline_value: number;
 }
 
-export async function getQuotesByStatus(): Promise<QuotesByStatus> {
-  const quotes = await listQuotes();
+export async function getQuotesByStatus(owner: Owner = null): Promise<QuotesByStatus> {
+  const quotes = (await listQuotes()).filter((q) => !owner || q.ownerId === owner);
   const agg = new Map<string, { count: number; value: number }>();
   let openValue = 0;
   for (const q of quotes) {

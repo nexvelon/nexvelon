@@ -11,6 +11,8 @@ import { resolveDashboardLayout } from "@/lib/api/dashboard-layout";
 import { WIDGET_IDS, canSeeWidget } from "@/lib/dashboard/widgets";
 import { DashboardClient } from "@/components/dashboard/DashboardClient";
 import { captureIfMissing } from "@/lib/api/balance-snapshots";
+import { getDashboardBreadth } from "@/lib/dashboard/breadth-server";
+import { OWN_FIGURES_NOTE, widgetVisibleAtBreadth } from "@/lib/dashboard/breadth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,14 +25,22 @@ export default async function DashboardPage() {
   const role = me ? adaptDbRole(me.role) : null;
 
   const layout = await resolveDashboardLayout(me?.id ?? null, role);
-  const visibleWidgetIds = role ? WIDGET_IDS.filter((id) => canSeeWidget(id, role)) : [];
+  // DASH-1 — at own-figures breadth, company-wide widgets are removed outright
+  // (from the layout AND the catalog): never zeroed, never shown restricted.
+  const breadth = await getDashboardBreadth();
+  const visibleWidgetIds =
+    role && breadth
+      ? WIDGET_IDS.filter((id) => canSeeWidget(id, role) && widgetVisibleAtBreadth(id, breadth))
+      : [];
+  const visible = new Set(visibleWidgetIds);
   const canManageOrg = role ? hasPermission(role, "settings", "manage") : false;
 
   return (
     <DashboardClient
-      initialLayout={layout.widgets}
+      initialLayout={layout.widgets.filter((w) => visible.has(w.id))}
       visibleWidgetIds={visibleWidgetIds}
       canManageOrg={canManageOrg}
+      scopeNote={breadth?.kind === "own" ? OWN_FIGURES_NOTE : null}
     />
   );
 }
