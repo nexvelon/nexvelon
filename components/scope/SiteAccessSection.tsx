@@ -1,25 +1,40 @@
 "use client";
 
-// SCOPE-1 — "Who can see this site". Admin-only (the page renders it only for
-// an Active Admin; the actions re-check). Grant to one person or to a whole role;
-// remove any grant. Admins aren't listed: they always see every site.
+// SCOPE-1 / SCOPE-1B — "Who can see this site". Admin-only (the page renders it
+// only for an Active Admin; the actions re-check).
+//
+// SCOPE-1B: pick several people and roles, see them as removable chips, grant them
+// all in one action (all or nothing; one audit row each). Anyone who already has
+// access is shown as granted, not hidden. A person already covered by a granted
+// or chosen role can still be picked, with a note saying it's redundant. Built
+// from the same picker parts as the quote recipient picker (QUOTE-PORTAL-2).
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { PickerChip, PickerList, PickerOptionRow, PickerSearch } from "@/components/pickers/PickerParts";
 import {
-  grantSiteAccessAction,
+  grantSiteAccessManyAction,
   listSiteAccessAction,
   revokeSiteAccessAction,
 } from "@/app/(app)/sites/[id]/access-actions";
-import type { Role } from "@/lib/types";
+import {
+  buildOptions,
+  coveredByRole,
+  entryKey,
+  peopleCount,
+  type Entry,
+  type PickerOption,
+} from "@/lib/scope/site-access-picker";
 
 type AccessData = Extract<Awaited<ReturnType<typeof listSiteAccessAction>>, { ok: true }>["data"];
 
 export function SiteAccessSection({ siteId }: { siteId: string }) {
   const [data, setData] = useState<AccessData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [choice, setChoice] = useState("");
+  const [selected, setSelected] = useState<Entry[]>([]);
+  const [search, setSearch] = useState("");
   const [pending, start] = useTransition();
 
   const load = useCallback(async () => {
@@ -34,19 +49,41 @@ export function SiteAccessSection({ siteId }: { siteId: string }) {
     void load();
   }, [load]);
 
+  const granted = useMemo(
+    () => (data?.rows ?? []).map((r) => ({ userId: r.userId, role: r.role as string | null })),
+    [data]
+  );
+  const options = useMemo(
+    () =>
+      data
+        ? buildOptions({ users: data.users, roles: data.roles, granted, selected, search })
+        : { people: [], roles: [] },
+    [data, granted, selected, search]
+  );
+
+  const toggle = (e: Entry) =>
+    setSelected((s) => (s.some((x) => entryKey(x) === entryKey(e)) ? s.filter((x) => entryKey(x) !== entryKey(e)) : [...s, e]));
+
+  const chipFor = (e: Entry) => {
+    if (!data) return { label: e.id, note: null as string | null };
+    if (e.kind === "role") {
+      const r = data.roles.find((x) => x.value === e.id);
+      return { label: `Everyone with the ${r?.label ?? e.id} role`, note: null };
+    }
+    const u = data.users.find((x) => x.id === e.id);
+    const cov = u ? coveredByRole(u, granted, selected) : null;
+    return { label: u?.label ?? e.id, note: cov ? `already covered by the ${cov.label} role` : null };
+  };
+
   const grant = () => {
-    if (!choice) return;
-    const [kind, value] = choice.split(":");
+    if (selected.length === 0) return;
     start(async () => {
-      const res = await grantSiteAccessAction({
-        siteId,
-        userId: kind === "user" ? value : null,
-        role: kind === "role" ? (value as Role) : null,
-      });
+      const res = await grantSiteAccessManyAction({ siteId, entries: selected });
       if (!res.ok) toast.error("Access not granted", { description: res.error });
       else {
-        toast.success("Access granted");
-        setChoice("");
+        toast.success(res.data.granted === 1 ? "Access granted" : `Access granted to ${res.data.granted}`);
+        setSelected([]);
+        setSearch("");
       }
       await load();
     });
@@ -61,6 +98,8 @@ export function SiteAccessSection({ siteId }: { siteId: string }) {
     });
   };
 
+  const roleCount = (role: string) => data?.roles.find((r) => r.value === role)?.count ?? 0;
+
   return (
     <Card className="space-y-3 p-4" aria-labelledby="site-access-heading">
       <div>
@@ -69,7 +108,7 @@ export function SiteAccessSection({ siteId }: { siteId: string }) {
         </h2>
         <p className="text-muted-foreground mt-1 text-xs">
           Admins see every site. Anyone else sees this site, and its client, only if it&apos;s assigned to them
-          or to their role.
+          or to their role. A role grant also covers anyone given that role later.
         </p>
       </div>
 
@@ -81,12 +120,15 @@ export function SiteAccessSection({ siteId }: { siteId: string }) {
           {data.rows.length === 0 ? (
             <p className="text-muted-foreground text-xs">Only Admins can see this site.</p>
           ) : (
-            <ul className="divide-y divide-[var(--border)] text-xs">
+            <ul className="divide-y divide-[var(--border)] text-xs" aria-label="Granted access">
               {data.rows.map((r) => {
                 const label = r.role ? `Everyone with the ${r.label} role` : r.label;
                 return (
                   <li key={r.id} className="flex items-center justify-between py-1.5">
-                    <span>{label}</span>
+                    <span>
+                      {label}
+                      {r.role && <span className="text-muted-foreground"> · {peopleCount(roleCount(r.role))}</span>}
+                    </span>
                     <button
                       type="button"
                       disabled={pending}
@@ -101,46 +143,97 @@ export function SiteAccessSection({ siteId }: { siteId: string }) {
             </ul>
           )}
 
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="site-access-choice" className="sr-only">
-              Person or role to grant
-            </label>
-            <select
-              id="site-access-choice"
-              value={choice}
-              onChange={(e) => setChoice(e.target.value)}
-              className="bg-card rounded-md border border-[var(--border)] px-2 py-1 text-xs"
+          <div className="border-t border-[var(--border)] pt-3">
+            <p className="mb-1.5 text-xs font-medium">Give access</p>
+            <div
+              className="mb-2 flex min-h-[34px] flex-wrap items-center gap-1.5 rounded border border-[var(--border)] p-1.5"
+              aria-label="Chosen to grant"
             >
-              <option value="">Choose a person or role…</option>
-              {data.users.length > 0 && (
-                <optgroup label="People">
-                  {data.users.map((u) => (
-                    <option key={u.id} value={`user:${u.id}`}>
-                      {u.label}
-                    </option>
-                  ))}
-                </optgroup>
+              {selected.length === 0 ? (
+                <span className="text-muted-foreground px-1 text-xs">Nobody chosen yet</span>
+              ) : (
+                selected.map((e) => {
+                  const c = chipFor(e);
+                  return (
+                    <PickerChip key={entryKey(e)} onRemove={() => toggle(e)} removeLabel={`Remove ${c.label}`}>
+                      {c.label}
+                      {c.note && <span className="text-muted-foreground">({c.note})</span>}
+                    </PickerChip>
+                  );
+                })
               )}
-              <optgroup label="Roles">
-                {data.roles.map((r) => (
-                  <option key={r.value} value={`role:${r.value}`}>
-                    Everyone with the {r.label} role
-                  </option>
-                ))}
-              </optgroup>
-            </select>
-            <button
-              type="button"
-              disabled={!choice || pending}
-              onClick={grant}
-              className="rounded-md px-3 py-1 text-[11px] font-medium text-white disabled:opacity-50"
-              style={{ background: "var(--brand-primary)" }}
-            >
-              {pending ? "Saving…" : "Grant access"}
-            </button>
+            </div>
+
+            <PickerSearch value={search} onChange={setSearch} placeholder="Search people & roles…" />
+            <PickerList>
+              <OptionGroup title="People" options={options.people} onToggle={toggle} pending={pending} empty={
+                search ? "No people match." : "No other active users. Admins already see every site."
+              } />
+              <OptionGroup title="Roles" options={options.roles} onToggle={toggle} pending={pending} empty="No roles match." />
+            </PickerList>
+
+            <div className="mt-3 flex justify-end">
+              <Button size="sm" disabled={selected.length === 0 || pending} onClick={grant}>
+                {pending ? "Saving…" : selected.length > 1 ? `Grant access (${selected.length})` : "Grant access"}
+              </Button>
+            </div>
           </div>
         </>
       )}
     </Card>
+  );
+}
+
+function OptionGroup({
+  title,
+  options,
+  onToggle,
+  pending,
+  empty,
+}: {
+  title: string;
+  options: PickerOption[];
+  onToggle: (e: Entry) => void;
+  pending: boolean;
+  empty: string;
+}) {
+  return (
+    <div role="group" aria-label={title}>
+      <p className="text-muted-foreground bg-[var(--muted)] px-3 py-1 text-[10px] font-medium uppercase tracking-wide">
+        {title}
+      </p>
+      {options.length === 0 ? (
+        <p className="text-muted-foreground px-3 py-2 text-xs">{empty}</p>
+      ) : (
+        options.map((o) => (
+          <PickerOptionRow
+            key={entryKey(o.entry)}
+            title={o.label}
+            detail={
+              <>
+                {o.detail}
+                {o.coveredBy && !o.granted && ` · already covered by the ${o.coveredBy} role`}
+              </>
+            }
+            actions={
+              o.granted ? (
+                <span className="text-muted-foreground text-[11px]">Already granted</span>
+              ) : (
+                <Button
+                  size="sm"
+                  variant={o.selected ? "default" : "outline"}
+                  aria-pressed={o.selected}
+                  aria-label={`${o.selected ? "Unselect" : "Select"} ${o.label}`}
+                  disabled={pending}
+                  onClick={() => onToggle(o.entry)}
+                >
+                  {o.selected ? "Selected" : "Select"}
+                </Button>
+              )
+            }
+          />
+        ))
+      )}
+    </div>
   );
 }

@@ -116,6 +116,22 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Sites — give several people and roles access in one go (SCOPE-1B)
+
+- **"Who can see this site" now takes several picks at once.** Choose any mix of
+  people and roles, check them as chips (remove any you picked by mistake), then
+  press **Grant access** once. Either everyone you picked gets access or, if
+  something goes wrong, nobody does. Each grant still shows on the site's
+  activity.
+- **One search box finds people and roles together.**
+- **Anyone who can already see the site is marked "Already granted"** instead of
+  disappearing from the list.
+- **A role shows how many people hold it today**, e.g. "Everyone with the Sales
+  Rep role · 2 people". A role grant also covers anyone given that role later.
+- **Picking someone whose role already has access is allowed,** with a note that
+  it's already covered by that role.
+- Removing access is unchanged: one row at a time.
+
 ### Clients, sites and everything on them — people see only the sites assigned to them (SCOPE-1)
 
 - **Everyone except Admins now sees only the sites assigned to them**, and only the
