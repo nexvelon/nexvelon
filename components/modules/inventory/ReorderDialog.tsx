@@ -37,6 +37,7 @@ import {
 } from "@/app/(app)/purchase-orders/actions";
 import type { DbStockLocation } from "@/lib/types/database";
 import type { VendorRead } from "@/lib/api/vendors";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 export interface ReorderPart {
   id: string;
@@ -115,9 +116,10 @@ export function ReorderDialog({
         const eligible = vendorList.filter(
           (v) => v.is_active && vendorCarries(v, part)
         );
+        const lastId = isRefusal(lastVendorId) ? null : lastVendorId;
         const prefV =
-          (lastVendorId && eligible.some((v) => v.id === lastVendorId)
-            ? lastVendorId
+          (lastId && eligible.some((v) => v.id === lastId)
+            ? lastId
             : eligible[0]?.id) ?? "";
         setVendorId(prefV);
         setWarehouseId(whs[0]?.id ?? "");

@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // JC-1 — server actions for the managed techs list. Mirrors
@@ -45,6 +46,7 @@ function parseRate(raw: string | null | undefined): number | null {
 }
 
 export async function listTechsAction(): Promise<ActionResult<DbTech[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listTechs() };
   } catch (e) {

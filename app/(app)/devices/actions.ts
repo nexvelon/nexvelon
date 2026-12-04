@@ -1,5 +1,6 @@
 "use server";
 
+import { requireModule } from "@/lib/permissions/module-access";
 // DEVREG-1 — Device Register server actions.
 //
 // Gating reuses EXISTING keys (no new permission dimension, PERM-1..4 pattern):
@@ -68,6 +69,7 @@ function revalidateDevices(id?: string) {
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
 export async function listDevicesAction(filters: DeviceListFilters = {}): Promise<ActionResult<DeviceRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("view");
     if (!g.ok) return g;
@@ -78,6 +80,7 @@ export async function listDevicesAction(filters: DeviceListFilters = {}): Promis
 }
 
 export async function getDeviceAction(id: string): Promise<ActionResult<DeviceDetail | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("view");
     if (!g.ok) return g;
@@ -88,6 +91,7 @@ export async function getDeviceAction(id: string): Promise<ActionResult<DeviceDe
 }
 
 export async function listFloorsForSiteAction(siteId: string): Promise<ActionResult<DeviceFloor[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("view");
     if (!g.ok) return g;
@@ -105,6 +109,7 @@ export async function createDeviceAction(input: {
   projectId: string | null;
   fields: Partial<DeviceFields>;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("edit");
     if (!g.ok) return g;
@@ -125,6 +130,7 @@ export async function updateDeviceAction(
   id: string,
   patch: { fields?: Partial<DeviceFields>; projectId?: string | null }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("edit");
     if (!g.ok) return g;
@@ -140,6 +146,7 @@ export async function updateDeviceAction(
 }
 
 export async function removeDeviceAction(id: string): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("delete");
     if (!g.ok) return g;
@@ -169,6 +176,7 @@ export async function saveFloorAction(input: {
   siteId: string;
   floor: FloorInput;
 }): Promise<ActionResult<DeviceFloor>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("edit");
     if (!g.ok) return g;
@@ -197,6 +205,7 @@ export async function previewDeviceImportAction(input: {
   siteId: string;
   rows: string[][];
 }): Promise<ActionResult<ImportPlan>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("edit");
     if (!g.ok) return g;
@@ -215,6 +224,7 @@ export async function commitDeviceImportAction(input: {
   rows: string[][];
   fileName: string | null;
 }): Promise<ActionResult<ImportOutcome>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("devices"); if (__gate) return __gate; }
   try {
     const g = await requireDevices("edit");
     if (!g.ok) return g;

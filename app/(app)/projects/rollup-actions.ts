@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // JC-2 — project cost-rollup action. Read-only and open to authenticated
 // callers, BUT the financial-sensitive legs (labour, spent, margin) are
@@ -14,7 +14,6 @@ import {
 } from "@/lib/api/project-cost-rollup";
 import { getJobById } from "@/lib/api/projects";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -43,14 +42,12 @@ export async function getProjectCostRollupAction(
     // PROJ2-3 — must be a project viewer to read the rollup at all. The
     // financials redaction below (canSeeFinancials via financials:edit) is a
     // SECOND gate on top, not a replacement.
-    if (!me || !hasPermission(adaptRole(me.role), "projects", "view")) {
+    if (!me || !(await can("projects", "view"))) {
       return { ok: false, error: "You don't have permission to view projects." };
     }
-    const canSeeFinancials = hasPermission(
-      adaptRole(me.role),
-      "financials",
+    const canSeeFinancials = (await can("financials",
       "edit"
-    );
+    ));
     const rollup = await getProjectCostRollup(projectId);
     if (!canSeeFinancials) redactRollup(rollup);
 
@@ -106,17 +103,15 @@ export async function getJobRollupAction(
 ): Promise<ActionResult<JobRollupResult>> {
   try {
     const me = await getCurrentProfile();
-    if (!me || !hasPermission(adaptRole(me.role), "projects", "view")) {
+    if (!me || !(await can("projects", "view"))) {
       return { ok: false, error: "You don't have permission to view projects." };
     }
     const job = await getJobById(jobId);
     if (!job) return { ok: false, error: "Job not found." };
 
-    const canSeeFinancials = hasPermission(
-      adaptRole(me.role),
-      "financials",
+    const canSeeFinancials = (await can("financials",
       "edit"
-    );
+    ));
     const full = await getProjectCostRollup(job.project_id);
     if (!canSeeFinancials) redactRollup(full);
     const entry = full.byJob.find((j) => j.job_id === jobId);

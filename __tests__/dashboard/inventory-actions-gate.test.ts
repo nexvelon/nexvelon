@@ -31,10 +31,12 @@ beforeEach(() => {
 describe("inventory report actions now gate inventory:view", () => {
   it("Subcontractor (no inventory:view) is rejected", async () => {
     h.profile = { id: "u1", role: "Subcontractor", status: "Active" };
-    await expect(getInventoryReportDataAction()).rejects.toThrow(/permission/i);
+    // PERM-ENFORCE-1 — a clean refusal now, not a thrown error.
+    expect(await getInventoryReportDataAction()).toEqual({ ok: false, error: expect.stringMatching(/permission/i) });
     const email = await emailLowStockReportAction();
     expect(email.sent).toBe(false);
     expect(email.reason).toMatch(/permission/i);
+    expect(email).toMatchObject({ ok: false, error: expect.stringMatching(/permission/i) });
   });
 
   it("Admin passes", async () => {

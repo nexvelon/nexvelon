@@ -15,7 +15,12 @@ const h = vi.hoisted(() => ({
 // company-wide breadth; own-figures breadth is covered in dash1-own-figures.test.ts.
 vi.mock("@/lib/dashboard/breadth-server", () => ({ getDashboardBreadth: async () => ({ kind: "company" }) }));
 vi.mock("@/lib/auth/profile", () => ({ getCurrentProfile: async () => ({ id: "u1", role: h.role }) }));
-vi.mock("@/lib/permissions/resolve", () => ({ adaptDbRole: (r: string) => r }));
+vi.mock("@/lib/permissions/resolve", () => ({
+  adaptDbRole: (r: string) => r,
+  // PERM-ENFORCE-1 — actions now ask can(); answer from the same flags.
+  can: async (resource: string, action: string) =>
+    (await import("@/lib/permissions")).hasPermission("x" as never, resource as never, action as never),
+}));
 vi.mock("@/lib/permissions", () => ({
   hasPermission: (_role: string, resource: string, action: string) => {
     if (resource === "dashboard" && action === "view") return h.can.dashboardView;

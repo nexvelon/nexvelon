@@ -24,6 +24,7 @@ import {
   getStockProjectAction,
   markDeliveredAction,
 } from "@/app/(app)/inventory/movement-actions";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 const PROOF_FOLDER = "Delivery Proofs";
 
@@ -55,7 +56,7 @@ export function MarkDeliveredDialog({
     let active = true;
     getStockProjectAction(stockId)
       .then((p) => {
-        if (active) setProject(p);
+        if (active) setProject(isRefusal(p) ? null : p);
       })
       .catch(() => {
         /* leave null */

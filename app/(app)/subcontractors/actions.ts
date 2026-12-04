@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // SUB-1 — subcontractors server actions. Mirrors app/(app)/vendors/actions.ts:
 // uniform ActionResult, a require<resource> gate, empty-diff no-op on update.
@@ -58,7 +58,7 @@ import { canIssueWorkOrder, type EligibilityResult } from "@/lib/subcontractors/
 import type { ComplianceSummary } from "@/lib/subcontractors/compliance-status";
 import { businessDateISO } from "@/lib/format";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action } from "@/lib/permissions";
+import type { Action } from "@/lib/permissions";
 import type {
   DbSubAgreementStatus,
   DbSubcontractor,
@@ -89,7 +89,7 @@ async function require(
 > {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), "subcontractors", action)) {
+  if (!(await can("subcontractors", action))) {
     return {
       ok: false,
       error: "You don't have permission to manage subcontractors.",

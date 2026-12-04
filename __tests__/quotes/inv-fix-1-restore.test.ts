@@ -21,7 +21,8 @@ vi.mock("@/lib/permissions/resolve", () => ({
   can: async (resource: string, action: string) => {
     if (resource === "quotes" && action === "viewMargin") return h.gates.viewMargin;
     if (resource === "quotes" && action === "viewInternal") return h.gates.viewInternal;
-    return false;
+    // PERM-ENFORCE-1 — anything else (e.g. the module check) follows the role.
+    return (await import("@/__tests__/helpers/role-can")).roleCan(resource, action);
   },
 }));
 vi.mock("@/lib/api/quotes", () => ({

@@ -1,5 +1,6 @@
 "use server";
 
+import { requireModule } from "@/lib/permissions/module-access";
 // REP-5 — saved + scheduled report actions.
 //
 // Gating (2e):
@@ -100,6 +101,7 @@ function validateWrite(input: { name: string; reportKey: string; params: SavedRe
 // ─── Reads ───────────────────────────────────────────────────────────────────
 
 export async function listSavedReportsAction(): Promise<ActionResult<SavedReportListRow[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await me();
     if (!gate.ok) return gate;
@@ -113,6 +115,7 @@ export async function listSavedReportsAction(): Promise<ActionResult<SavedReport
 }
 
 export async function getSavedReportAction(id: string): Promise<ActionResult<SavedReportDetail>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -124,6 +127,7 @@ export async function getSavedReportAction(id: string): Promise<ActionResult<Sav
 
 /** 2f — problems the signed-in user should see (their own; Admins see all). */
 export async function listReportProblemsAction(): Promise<ActionResult<RunProblem[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await me();
     if (!gate.ok) return gate;
@@ -143,6 +147,7 @@ export interface RecipientOption {
 
 /** Active users who could be picked as recipients (permission is checked on save). */
 export async function listReportRecipientOptionsAction(): Promise<ActionResult<RecipientOption[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await me();
     if (!gate.ok) return gate;
@@ -184,6 +189,7 @@ export async function createSavedReportAction(input: {
   params: SavedReportParams;
   format: string;
 }): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await me();
     if (!gate.ok) return gate;
@@ -220,6 +226,7 @@ export async function updateSavedReportAction(
   id: string,
   input: { name: string; params: SavedReportParams; format: string }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -247,6 +254,7 @@ export async function updateSavedReportAction(
 }
 
 export async function deleteSavedReportAction(id: string): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -271,6 +279,7 @@ export async function runSavedReportAction(
   id: string,
   format?: ReportFormat
 ): Promise<ActionResult<ReportExport & { rowCount: number }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await me();
     if (!gate.ok) return gate;
@@ -300,6 +309,7 @@ export async function saveScheduleAction(
   id: string,
   input: { cadence: ReportCadence; dayOfWeek: number | null; dayOfMonth: number | null; startDate: string; recipientIds: string[] }
 ): Promise<ActionResult<{ id: string; ownerChanged: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -355,6 +365,7 @@ export async function saveScheduleAction(
 }
 
 export async function setScheduleActiveAction(id: string, active: boolean): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -381,6 +392,7 @@ export async function setScheduleActiveAction(id: string, active: boolean): Prom
 }
 
 export async function deleteScheduleAction(id: string): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;
@@ -412,6 +424,7 @@ export async function deleteScheduleAction(id: string): Promise<ActionResult<{ i
 /** Send now — deliver today's run to the schedule's recipients, under the SAME
  *  owner + recipient checks as the scheduled run. */
 export async function sendSavedReportNowAction(id: string): Promise<ActionResult<ScheduledRunResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const gate = await requireManage(id);
     if (!gate.ok) return gate;

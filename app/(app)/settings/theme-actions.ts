@@ -1,4 +1,5 @@
 "use server";
+import { can } from "@/lib/permissions/resolve";
 
 // UIDG-3/4 — theme persistence + custom-theme actions.
 //   Personal / org default:  setMyThemeAction, setOrgDefaultThemeAction
@@ -9,8 +10,6 @@
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
 import type { DbRole } from "@/lib/types/database";
 import {
   THEMES,
@@ -53,8 +52,9 @@ function fail(e: unknown, fallback: string): { ok: false; error: string } {
   return { ok: false, error: e instanceof Error ? e.message : fallback };
 }
 
-async function canManageOrg(role: DbRole): Promise<boolean> {
-  return hasPermission(adaptRole(role), "settings", "manage");
+// The signed-in user's DB-resolved settings:manage.
+async function canManageOrg(): Promise<boolean> {
+  return (await can("settings", "manage"));
 }
 
 // ── Studio data ──────────────────────────────────────────────────────────────
@@ -87,7 +87,7 @@ export async function getThemeStudioAction(): Promise<ActionResult<ThemeStudioDa
         userOverrideKey: settings.userOverrideKey,
         orgDefaultMode: settings.orgDefaultMode,
         userOverrideMode: settings.userOverrideMode,
-        canManageOrg: await canManageOrg(me.role),
+        canManageOrg: await canManageOrg(),
         meId: me.id,
       },
     };
@@ -122,7 +122,7 @@ export async function setOrgDefaultThemeModeAction(
   mode: ThemeMode
 ): Promise<ActionResult<{ mode: ThemeMode }>> {
   const me = await getCurrentProfile();
-  if (!me || !(await canManageOrg(me.role))) {
+  if (!me || !(await canManageOrg())) {
     return { ok: false, error: "You do not have permission to set the company default mode." };
   }
   if (!isThemeMode(mode)) return { ok: false, error: `Unknown mode: ${mode}` };
@@ -177,7 +177,7 @@ export async function setMyThemeAction(
  *  (and to skip itself when zero). Admin-gated. */
 export async function countThemeOverridesAction(): Promise<ActionResult<{ count: number }>> {
   const me = await getCurrentProfile();
-  if (!me || !(await canManageOrg(me.role))) {
+  if (!me || !(await canManageOrg())) {
     return { ok: false, error: "Not permitted." };
   }
   try {
@@ -198,7 +198,7 @@ export async function setOrgDefaultThemeAction(
   applyToEveryone = false
 ): Promise<ActionResult<{ orgDefaultKey: string; affected: number }>> {
   const me = await getCurrentProfile();
-  if (!me || !(await canManageOrg(me.role))) {
+  if (!me || !(await canManageOrg())) {
     return { ok: false, error: "You do not have permission to set the company default theme." };
   }
   // Built-in OR a PUBLISHED custom theme — a private theme can never be the org
@@ -294,7 +294,7 @@ async function requireEditableTheme(
   const row = await getCustomThemeRow(id);
   if (!row) return { ok: false, error: "That theme no longer exists." };
   const mine = row.created_by === me.id;
-  if (!mine && !(await canManageOrg(me.role))) {
+  if (!mine && !(await canManageOrg())) {
     return { ok: false, error: "You can only edit your own themes." };
   }
   return { ok: true, row };
@@ -338,7 +338,7 @@ export async function deleteCustomThemeAction(
 
 async function setPublished(id: string, published: boolean): Promise<ActionResult<{ id: string }>> {
   const me = await getCurrentProfile();
-  if (!me || !(await canManageOrg(me.role))) {
+  if (!me || !(await canManageOrg())) {
     return { ok: false, error: "Only an admin can publish or unpublish themes." };
   }
   if (!isUuid(id)) return { ok: false, error: `Unknown theme: ${id}` };

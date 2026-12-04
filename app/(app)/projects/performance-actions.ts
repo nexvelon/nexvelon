@@ -1,4 +1,5 @@
 "use server";
+import { can } from "@/lib/permissions/resolve";
 
 // PERF-1 — the performance board actions. Same double-gate as the PROJ2-6b
 // Performance panel this board upgrades: projects:view to read at all, and
@@ -7,9 +8,7 @@
 // Projected, Earned and labour dashed; contract + client-facing billing stay
 // visible), exactly as the existing panel dashes its variance block.
 
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 import {
   getJobPerformanceBoard,
   getProjectPerformanceBoard,
@@ -62,10 +61,10 @@ async function gate(): Promise<
   { ok: true; canSeeFinancials: boolean } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "view")) {
+  if (!me || !(await can("projects", "view"))) {
     return { ok: false, error: "You don't have permission to view projects." };
   }
-  return { ok: true, canSeeFinancials: hasPermission(adaptRole(me.role), "financials", "edit") };
+  return { ok: true, canSeeFinancials: (await can("financials", "edit")) };
 }
 
 export async function getProjectPerformanceBoardAction(

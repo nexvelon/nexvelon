@@ -10,6 +10,12 @@ const h = vi.hoisted(() => ({
   profile: { id: "u1", role: "Admin", status: "Active" } as { id: string; role: string; status: string } | null,
 }));
 
+// PERM-ENFORCE-1 — server actions now check DB-resolved permissions via can();
+// answer it from the mocked profile's role (the matrix in code = DB baseline).
+vi.mock("@/lib/permissions/resolve", async (orig) => ({
+  ...(await orig<typeof import("@/lib/permissions/resolve")>()),
+  can: (await import("@/__tests__/helpers/role-can")).roleCan,
+}));
 vi.mock("@/lib/auth/profile", () => ({ getCurrentProfile: async () => h.profile }));
 vi.mock("@/lib/api/reports/pipeline", async (orig) => ({
   ...(await orig<typeof import("@/lib/api/reports/pipeline")>()),
@@ -58,7 +64,14 @@ describe("per-resource gating", () => {
   it("labour utilization requires scheduling:view (a signed-out user is denied)", async () => {
     h.profile = null;
     expect((await getOperationalReportAction({ reportKey: "labour-utilization" })).ok).toBe(false);
-    h.profile = { id: "u1", role: "Technician", status: "Active" }; // has scheduling:view
+    // PERM-ENFORCE-1 — the Reports module is checked first: a Technician holds
+    // scheduling:view but not Reports, so a direct call is refused.
+    h.profile = { id: "u1", role: "Technician", status: "Active" };
+    expect(await getOperationalReportAction({ reportKey: "labour-utilization" })).toEqual({
+      ok: false,
+      error: "You don't have access to Reports.",
+    });
+    h.profile = { id: "u1", role: "ProjectManager", status: "Active" }; // Reports + scheduling:view
     expect((await getOperationalReportAction({ reportKey: "labour-utilization" })).ok).toBe(true);
   });
 });

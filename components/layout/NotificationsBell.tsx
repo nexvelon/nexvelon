@@ -17,6 +17,7 @@ import {
 } from "@/app/(app)/notifications/actions";
 import type { DbNotification } from "@/lib/types/database";
 import { cn } from "@/lib/utils";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 function timeAgo(iso: string): string {
   const s = Math.max(1, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
@@ -53,7 +54,9 @@ export function NotificationsBell() {
   const unread = items.filter((i) => i.unread).length;
 
   const load = () => {
-    void getMyNotificationsAction().then((rows) => setItems(rows.map(toAppNotification)));
+    void getMyNotificationsAction().then((rows) => {
+      if (!isRefusal(rows)) setItems(rows.map(toAppNotification));
+    });
   };
   useEffect(() => {
     load();

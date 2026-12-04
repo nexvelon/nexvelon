@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // QUOTE-LABOUR — server actions for the app_settings key/value store. Reads are
@@ -25,6 +26,7 @@ function fail(err: unknown): { ok: false; error: string } {
 export async function getNumericSettingAction(
   key: string
 ): Promise<ActionResult<number | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getNumericSetting(key) };
   } catch (e) {

@@ -28,6 +28,7 @@ import { formatCurrency, formatNumber } from "@/lib/format";
 import { getInventoryReportDataAction } from "@/app/(app)/inventory/actions";
 import { LowStockReport } from "./LowStockReport";
 import type { InventoryReportData } from "@/lib/api/products";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 export function ReportsTab() {
   const { role } = useRole();
@@ -42,7 +43,9 @@ export function ReportsTab() {
     let active = true;
     getInventoryReportDataAction()
       .then((d) => {
-        if (active) setData(d);
+        if (!active) return;
+        if (isRefusal(d)) setError(true);
+        else setData(d);
       })
       .catch(() => {
         if (active) setError(true);

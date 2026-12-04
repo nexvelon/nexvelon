@@ -8,13 +8,15 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   viewCost: false,
-  role: "Technician", // has inventory:view, NOT inventory:viewCost
+  // PERM-ENFORCE-1 — needs the Reports module too; View Only has Reports +
+  // inventory:view, NOT inventory:viewCost (a Technician has no Reports).
+  role: "ViewOnly",
 }));
 
 vi.mock("@/lib/permissions/resolve", () => ({
   adaptDbRole: (r: string) => r,
   can: async (resource: string, action: string) =>
-    resource === "inventory" && action === "viewCost" ? h.viewCost : false,
+    resource === "inventory" && action === "viewCost" ? h.viewCost : (await import("@/__tests__/helpers/role-can")).roleCan(resource, action),
 }));
 vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => ({ id: "u1", role: h.role, status: "Active" }),
@@ -38,7 +40,7 @@ import {
 
 beforeEach(() => {
   h.viewCost = false;
-  h.role = "Technician";
+  h.role = "ViewOnly";
 });
 
 describe("inventory-valuation — SEC-1 value redaction", () => {

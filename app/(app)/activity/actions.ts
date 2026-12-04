@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { businessDateTime } from "@/lib/format";
 
 // AUD-3 — server actions for the central Activity feed + its CSV export. Both go
@@ -66,6 +67,7 @@ function resolveWindow(input: ActivityFeedInput): { from: string; to: string } {
 export async function loadActivityFeedAction(
   input: ActivityFeedInput
 ): Promise<FeedResult> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("activity"); if (__gate) return __gate; }
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You must be signed in to view activity." };
   const role = adaptDbRole(me.role);
@@ -113,6 +115,7 @@ function actorName(entry: DbActivityLogWithActor): string {
 export async function exportActivityFeedAction(
   input: ActivityFeedInput
 ): Promise<FeedExportResult> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("activity"); if (__gate) return __gate; }
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You must be signed in to export activity." };
   const role = adaptDbRole(me.role);

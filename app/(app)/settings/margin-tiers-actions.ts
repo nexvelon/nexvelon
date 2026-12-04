@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 import { revalidatePath } from "next/cache";
@@ -38,6 +39,7 @@ function revalidate() {
 export async function listMarginTiersAction(
   opts: { includeInactive?: boolean } = {}
 ): Promise<ActionResult<DbMarginTier[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     const rows = await listMarginTiers(opts);
     return { ok: true, data: rows };

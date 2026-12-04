@@ -62,8 +62,8 @@ export async function deleteDrawingsPdf(path: string): Promise<void> {
   if (!res.ok) throw new Error(`Delete failed: ${res.error}`);
 }
 
-export async function getSignedDrawingsUrl(path: string): Promise<string> {
-  const res = await getSignedQuoteDrawingUrlAction({ path });
+export async function getSignedDrawingsUrl(path: string, quoteId?: string | null): Promise<string> {
+  const res = await getSignedQuoteDrawingUrlAction({ path, quoteId });
   if (!res.ok) {
     throw new Error(`Failed to create signed URL: ${res.error}`);
   }

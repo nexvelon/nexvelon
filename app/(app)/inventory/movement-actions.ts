@@ -1,4 +1,6 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
+import type { Refusal } from "@/lib/permissions/refusal";
 import { can, requireAdmin } from "@/lib/permissions/resolve";
 
 // MOVE-1 — server actions for the universal Move/Assign flow + per-part history.
@@ -79,7 +81,8 @@ async function logStock(
 // hard-delete history actions below.
 export async function listMovementsByProductAction(
   productId: string
-): Promise<DbStockMovement[]> {
+): Promise<DbStockMovement[] | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory"); if (__gate) return __gate; }
   return listMovementsByProduct(productId);
 }
 
@@ -121,7 +124,8 @@ function revalidateProduct(productId: string) {
 /** Resolve the project a unit sits on, for the delivery-proof upload target. */
 export async function getStockProjectAction(
   stockId: string
-): Promise<{ project_id: string; project_number: string } | null> {
+): Promise<{ project_id: string; project_number: string } | null | Refusal> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory"); if (__gate) return __gate; }
   return getStockProject(stockId);
 }
 

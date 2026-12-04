@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // MOVE-1 — server actions for the managed stock-locations list. Mirrors
@@ -41,6 +42,7 @@ const VALID_TYPES = new Set(["warehouse", "truck"]);
 export async function listStockLocationsAction(
   opts: { includeInactive?: boolean } = {}
 ): Promise<ActionResult<DbStockLocation[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listStockLocations(opts) };
   } catch (e) {

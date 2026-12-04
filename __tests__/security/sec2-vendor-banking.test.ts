@@ -17,7 +17,7 @@ const h = vi.hoisted(() => ({
 vi.mock("@/lib/permissions/resolve", () => ({
   adaptDbRole: (r: string) => r,
   can: async (resource: string, action: string) =>
-    resource === "financials" && action === "view" ? h.canFinancialsView : false,
+    resource === "financials" && action === "view" ? h.canFinancialsView : (await import("@/__tests__/helpers/role-can")).roleCan(resource, action),
 }));
 vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => ({ id: "u1", role: "Accountant", status: "Active" }),

@@ -10,7 +10,7 @@ vi.mock("@/lib/permissions/resolve", () => ({
   adaptDbRole: (r: string) => r,
   requireAdmin: vi.fn(),
   can: async (resource: string, action: string) =>
-    resource === "inventory" && action === "viewCost" ? h.viewCost : false,
+    resource === "inventory" && action === "viewCost" ? h.viewCost : (await import("@/__tests__/helpers/role-can")).roleCan(resource, action),
 }));
 vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => ({ id: "u1", role: "Technician", status: "Active" }),

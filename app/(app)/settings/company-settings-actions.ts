@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // Chunk 2 — server actions for the company_settings store. Mirrors
@@ -68,6 +69,7 @@ function fail(err: unknown): { ok: false; error: string } {
 export async function getPoSenderAction(): Promise<
   ActionResult<{ email: string; name: string }>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     const [email, name] = await Promise.all([
       getPoSenderEmail(),
@@ -104,6 +106,7 @@ export async function updatePoSenderAction(input: {
 export async function getEmailAddressesAction(): Promise<
   ActionResult<ResolvedEmailAddresses>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getEmailAddresses() };
   } catch (e) {
@@ -155,6 +158,7 @@ export async function updateEmailAddressAction(input: {
 export async function getDefaultTermsAction(): Promise<
   ActionResult<string | null>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getSetting(DEFAULT_TERMS_KEY) };
   } catch (e) {
@@ -183,6 +187,7 @@ export async function setDefaultTermsAction(
 export async function getHoldbackHstTreatmentAction(): Promise<
   ActionResult<HoldbackHstTreatment>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     const stored = await getSetting(HOLDBACK_HST_TREATMENT_KEY);
     return { ok: true, data: asHoldbackHstTreatment(stored) };
@@ -211,6 +216,7 @@ export async function setHoldbackHstTreatmentAction(
 export async function getDefaultTermsGuardianAction(): Promise<
   ActionResult<string | null>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getSetting(DEFAULT_TERMS_GUARDIAN_KEY) };
   } catch (e) {
@@ -238,6 +244,7 @@ export async function setDefaultTermsGuardianAction(
 export async function getTierTextsAction(): Promise<
   ActionResult<Record<TierLevel, string>>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getTierTexts() };
   } catch (e) {
@@ -264,6 +271,7 @@ export async function setTierTextAction(
 
 // POLISH-7 (CHANGE 5) — the Nexvelon-discretion disclaimer block.
 export async function getTierDisclaimerAction(): Promise<ActionResult<string>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     return { ok: true, data: await getTierDiscretionDisclaimer() };
   } catch (e) {
@@ -291,6 +299,7 @@ export async function setTierDisclaimerAction(
 export async function getWorkingCalendarAction(): Promise<
   ActionResult<{ config: WorkingCalendarConfig; configured: boolean }>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     const [config, configured] = await Promise.all([getWorkingCalendar(), hasConfiguredCalendar()]);
     return { ok: true, data: { config, configured } };

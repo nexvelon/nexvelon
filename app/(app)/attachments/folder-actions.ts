@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // PROJ2-4b — server actions for the folder tree. Folder + folder-scoped file
 // operations are gated on projects:edit (project-write is the strongest existing
@@ -17,7 +17,6 @@ import {
 } from "@/lib/api/attachment-folders";
 import { logActivity } from "@/lib/api/activity-log";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission } from "@/lib/permissions";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import type { DbAttachment } from "@/lib/types/database";
 
@@ -33,7 +32,7 @@ async function requireProjectsEdit(): Promise<
   { ok: true; actorId: string } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "edit")) {
+  if (!me || !(await can("projects", "edit"))) {
     return { ok: false, error: "You don't have permission to manage folders." };
   }
   return { ok: true, actorId: me.id };
@@ -43,7 +42,7 @@ async function requireProjectsView(): Promise<
   { ok: true } | { ok: false; error: string }
 > {
   const me = await getCurrentProfile();
-  if (!me || !hasPermission(adaptRole(me.role), "projects", "view")) {
+  if (!me || !(await can("projects", "view"))) {
     return { ok: false, error: "You don't have permission to view folders." };
   }
   return { ok: true };

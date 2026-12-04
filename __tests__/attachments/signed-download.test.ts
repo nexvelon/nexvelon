@@ -28,6 +28,12 @@ const h = vi.hoisted(() => ({
   },
 }));
 
+// PERM-ENFORCE-1 — server actions now check DB-resolved permissions via can();
+// answer it from the mocked profile's role (the matrix in code = DB baseline).
+vi.mock("@/lib/permissions/resolve", async (orig) => ({
+  ...(await orig<typeof import("@/lib/permissions/resolve")>()),
+  can: (await import("@/__tests__/helpers/role-can")).roleCan,
+}));
 vi.mock("@/lib/auth/profile", () => ({ getCurrentProfile: async () => h.profile }));
 vi.mock("@/lib/api/activity-log", () => ({ logActivity: vi.fn(async () => {}) }));
 vi.mock("@/lib/supabase/server", () => ({

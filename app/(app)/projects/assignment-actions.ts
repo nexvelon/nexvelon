@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // SUB-6 — job-assignment server actions. GATE CHOICE: assignments are project
 // data (who is on this job/project) and will extend to in-house techs in
@@ -37,7 +37,7 @@ import { listAgreements } from "@/lib/api/sub-agreements";
 import { canAssignSubcontractor, type EligibilityResult } from "@/lib/subcontractors/eligibility";
 import { businessDateISO } from "@/lib/format";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action } from "@/lib/permissions";
+import { type Action } from "@/lib/permissions";
 import type { DbAssignmentStatus } from "@/lib/types/database";
 
 export type ActionResult<T = unknown> =
@@ -55,7 +55,7 @@ async function require(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), "projects", action)) {
+  if (!(await can("projects", action))) {
     return { ok: false, error: "You don't have permission to manage this project." };
   }
   return { ok: true, actorId: me.id };

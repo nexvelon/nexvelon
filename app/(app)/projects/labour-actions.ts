@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
 
 // JC-1 — labour server actions for the project detail view. Reads are
@@ -63,6 +64,7 @@ export interface ProjectLabour {
 export async function listLabourForProjectAction(
   projectId: string
 ): Promise<ActionResult<ProjectLabour>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const denied = await requireProjectsView();
     if (denied) return { ok: false, error: denied };
@@ -78,6 +80,7 @@ export async function listLabourForProjectAction(
 
 /** Active techs only, for the Add Labour Select. */
 export async function listActiveTechsAction(): Promise<ActionResult<DbTech[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const denied = await requireProjectsView();
     if (denied) return { ok: false, error: denied };
@@ -99,6 +102,7 @@ export async function addLabourEntryAction(
     note?: string | null;
   }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await requireFinancials();
     if (gate) return { ok: false, error: gate };
@@ -122,6 +126,7 @@ export async function updateLabourEntryAction(
     note?: string | null;
   }
 ): Promise<ActionResult<{ id: string }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await requireFinancials();
     if (gate) return { ok: false, error: gate };
@@ -137,6 +142,7 @@ export async function deleteLabourEntryAction(
   projectId: string,
   id: string
 ): Promise<ActionResult<{ deleted: boolean }>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const gate = await requireFinancials();
     if (gate) return { ok: false, error: gate };

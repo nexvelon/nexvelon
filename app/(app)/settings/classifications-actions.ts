@@ -1,4 +1,5 @@
 "use server";
+import { requireSignedIn } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 import { revalidatePath } from "next/cache";
@@ -39,6 +40,7 @@ function revalidate() {
 export async function listClassificationsAction(
   opts: { includeInactive?: boolean } = {}
 ): Promise<ActionResult<DbLineItemClassification[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireSignedIn(); if (__gate) return __gate; }
   try {
     const rows = await listClassifications(opts);
     return { ok: true, data: rows };

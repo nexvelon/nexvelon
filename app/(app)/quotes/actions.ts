@@ -1,5 +1,7 @@
 "use server";
-import { adaptDbRole as adaptRole, requireAdmin } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
+import { requireAdmin } from "@/lib/permissions/resolve";
 
 // Chunk F-1a — quotes server actions (plumbing; no UI cutover yet). Uniform
 // ActionResult shape mirroring the other action files; RLS gates reads/writes
@@ -28,7 +30,6 @@ import { getCurrentProfile } from "@/lib/auth/profile";
 import { getClients, getSitesByClient } from "@/lib/api/clients";
 import { getProjectRow } from "@/lib/api/projects";
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
-import { hasPermission } from "@/lib/permissions";
 import { diffQuote } from "@/lib/quote-audit-diff";
 import { newId, round2 } from "@/lib/quote-helpers";
 import { getProductRowById } from "@/lib/api/products";
@@ -86,12 +87,16 @@ export async function listQuotesAction(): Promise<ActionResult<Quote[]>> {
 export async function getQuoteByIdAction(
   id: string
 ): Promise<ActionResult<Quote | null>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("quotes"); if (__gate) return __gate; }
   try {
     // SEC-1 — this fed the builder & detail view fully unredacted (RLS-only).
     // Strip cost/margin/internal per the caller's gates. A redacted caller can
     // still edit; upsertQuoteAction restores the values from the prior blob.
     const quote = await getQuoteById(id);
-    if (!quote) return { ok: true, data: null };
+    // PERM-ENFORCE-1 — the read runs through the caller's session, so a quote on a
+    // site they don't hold, or (at own-only) one they don't own, comes back empty.
+    // Refuse instead of a success with no data, which would hide the refusal.
+    if (!quote) return { ok: false, error: "This quote doesn't exist or isn't available to you." };
     const gates = await resolveFieldGates();
     return { ok: true, data: redactQuote(quote, gates) };
   } catch (e) {
@@ -112,6 +117,7 @@ export interface QuotePickerData {
 export async function getQuotePickerDataAction(): Promise<
   ActionResult<QuotePickerData>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("quotes"); if (__gate) return __gate; }
   try {
     const dbClients = await getClients();
     const sitesByClient: Record<string, Site[]> = {};
@@ -450,6 +456,7 @@ async function resolveAuditActor(): Promise<{
 export async function getQuoteAuditEventsAction(
   quoteId: string
 ): Promise<ActionResult<DbQuoteAuditLog[]>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("quotes"); if (__gate) return __gate; }
   try {
     const events = await getQuoteAuditEvents(quoteId);
     return { ok: true, data: events };
@@ -814,7 +821,7 @@ async function requireQuotesPermission(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), "quotes", action)) {
+  if (!(await can("quotes", action))) {
     return { ok: false, error: "forbidden" };
   }
   return { ok: true, actorId: me.id };

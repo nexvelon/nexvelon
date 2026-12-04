@@ -1,5 +1,6 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
 
 // REP-3 / REP-4 — the operational + business-snapshot reports, mounted in the
 // Reports hub. Same generic dispatcher shape as the financial reports, but each
@@ -11,7 +12,7 @@ import { buildReportDataset, sessionReportGates } from "@/lib/reports/build";
 import { exportDataset, type ReportExport, type ReportFormat } from "@/lib/reports/export";
 import type { ReportDataset } from "@/lib/reports/dataset";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action, type Resource } from "@/lib/permissions";
+import { type Action, type Resource } from "@/lib/permissions";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -48,7 +49,7 @@ async function requireGate(key: OperationalReportKey): Promise<string | null> {
   const me = await getCurrentProfile();
   if (!me) return "You're not signed in.";
   const { resource, action } = REPORT_GATE[key];
-  if (!hasPermission(adaptRole(me.role), resource, action)) {
+  if (!(await can(resource, action))) {
     return "You don't have permission to view this report.";
   }
   return null;
@@ -67,6 +68,7 @@ export async function getOperationalReportAction(input: {
   reportKey: OperationalReportKey;
   params?: OperationalReportParams;
 }): Promise<ActionResult<ReportDataset>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const denied = await requireGate(input.reportKey);
     if (denied) return { ok: false, error: denied };
@@ -81,6 +83,7 @@ export async function exportOperationalReportAction(input: {
   format: ReportFormat;
   params?: OperationalReportParams;
 }): Promise<ActionResult<ReportExport>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("reports"); if (__gate) return __gate; }
   try {
     const denied = await requireGate(input.reportKey);
     if (denied) return { ok: false, error: denied };

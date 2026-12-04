@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { requireModule } from "@/lib/permissions/module-access";
 
 // ATTACH-1 — attachments server actions. Reads open to authenticated callers;
 // writes gated on hasPermission(role, <entity resource>, "edit"). DB rows are
@@ -21,7 +21,7 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logActivity } from "@/lib/api/activity-log";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action, type Resource } from "@/lib/permissions";
+import type { Action, Resource } from "@/lib/permissions";
 import type { DbAttachment } from "@/lib/types/database";
 
 export type ActionResult<T = unknown> =
@@ -71,20 +71,44 @@ const ENTITY_RESOURCE: Record<string, Resource> = {
   // SCHED-1: technician certification documents ride the default `attachments`
   // bucket; managing them is a scheduling concern (they gate who can be booked).
   tech_certification: "scheduling",
+  // PERM-ENFORCE-1 — modules that got their own permission in NAV-1, and record
+  // types that had no entry (they used to fall back to "inventory", which a Sales
+  // Rep holds, so e.g. a device's files were checked against Inventory).
+  device: "devices",
+  device_floor: "devices",
+  vendor: "vendors",
+  purchase_order: "purchaseOrders",
+  rma: "rmas",
+  invoice: "financials",
+  service_contract: "clients",
+  contact: "clients",
+  job: "projects",
+  job_task: "projects",
+  commissioning_item: "projects",
+  inventory_product: "inventory",
+  stock_movement: "inventory",
+  pickup_slip: "inventory",
 };
 
-function resourceFor(entityType: string): Resource {
-  return ENTITY_RESOURCE[entityType] ?? "inventory";
+/** null = an unknown record type: refused (fail closed), never guessed. */
+function resourceFor(entityType: string): Resource | null {
+  return ENTITY_RESOURCE[entityType] ?? null;
 }
 
+// PERM-ENFORCE-1 — the record's MODULE (its page permission, DB-resolved, the
+// same rule as the sidebar) and then the action on it. Which rows exist for this
+// caller is still decided by the database (SCOPE-1 sites, SCOPE-2 ownership).
 async function requireEntityPermission(
   entityType: string,
   action: Action
 ): Promise<{ ok: false; error: string } | null> {
-  const me = await getCurrentProfile();
-  if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), resourceFor(entityType), action)) {
-    return { ok: false, error: "You don't have permission to manage these attachments." };
+  const resource = resourceFor(entityType);
+  if (!resource) return { ok: false, error: "These attachments can't be opened here." };
+  const denied = await requireModule(resource, { resource, action });
+  if (denied) {
+    return denied.error === "You're not signed in."
+      ? denied
+      : { ok: false, error: "You don't have permission to manage these attachments." };
   }
   return null;
 }
@@ -94,6 +118,9 @@ export async function listAttachments(
   entityId: string
 ): Promise<ActionResult<DbAttachment[]>> {
   try {
+    // PERM-ENFORCE-1 — had no check (RLS alone decided).
+    const denied = await requireEntityPermission(entityType, "view");
+    if (denied) return denied;
     const supabase = await createSupabaseServerClient();
     const { data, error } = await supabase
       .from("attachments")
@@ -120,7 +147,7 @@ export async function createAttachment(
     const denied = await requireEntityPermission(entityType, "edit");
     if (denied) {
       console.error(
-        `[attachments] createAttachment DENIED entity=${entityType}/${entityId} folder="${folder}" file="${file.filename}" resource=${resourceFor(
+        `[attachments] createAttachment DENIED entity=${entityType}/${entityId} folder="${folder}" file="${file?.filename}" resource=${resourceFor(
           entityType
         )} action=edit`
       );
@@ -164,7 +191,7 @@ export async function createAttachment(
   } catch (e) {
     // §4c — log the failure path with enough context to reproduce.
     console.error(
-      `[attachments] createAttachment FAILED entity=${entityType}/${entityId} folder="${folder}" file="${file.filename}" path="${file.path}":`,
+      `[attachments] createAttachment FAILED entity=${entityType}/${entityId} folder="${folder}" file="${file?.filename}" path="${file?.path}":`,
       e
     );
     return fail(e);
@@ -510,6 +537,9 @@ export async function getSignedDownloadUrlAction(input: {
 // PDF-to-images render. 300s expiry — the render fetches immediately.
 export async function getSignedQuoteDrawingUrlAction(input: {
   path: string;
+  /** The quote whose drawings schedule holds this path. Required unless the
+   *  path is the caller's own just-uploaded file ({user_id}/…). */
+  quoteId?: string | null;
 }): Promise<
   { ok: true; signedUrl: string } | { ok: false; error: string }
 > {
@@ -525,6 +555,22 @@ export async function getSignedQuoteDrawingUrlAction(input: {
       input.path.startsWith("/")
     ) {
       return { ok: false, error: "Invalid drawings path." };
+    }
+    // PERM-ENFORCE-1 — signing is by path with the service role, so it must not
+    // reach past site scope or ownership. Allowed: the caller's own upload, or a
+    // path held by a quote the caller can see (read through their session, so
+    // SCOPE-1 and SCOPE-2 apply).
+    const me = await getCurrentProfile();
+    if (!me) return { ok: false, error: "You're not signed in." };
+    const ownUpload = input.path.startsWith(`${me.id}/`);
+    if (!ownUpload) {
+      if (!input.quoteId) return { ok: false, error: "This drawing isn't available to you." };
+      const supabase = await createSupabaseServerClient();
+      const { data: q } = await supabase.from("quotes").select("data").eq("id", input.quoteId).maybeSingle();
+      if (!q || !JSON.stringify(q.data ?? {}).includes(JSON.stringify(input.path).slice(1, -1))) {
+        console.error(`[download] drawings signed-url REFUSED path="${input.path}" quote=${input.quoteId}`);
+        return { ok: false, error: "This drawing isn't available to you." };
+      }
     }
 
     const admin = createAdminClient();

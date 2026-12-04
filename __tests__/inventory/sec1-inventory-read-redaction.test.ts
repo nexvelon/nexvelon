@@ -61,7 +61,9 @@ beforeEach(() => {
 
 describe("listProductsAction — SEC-1 cost redaction", () => {
   it("without viewCost → cost/avgCost/default-margin all null", async () => {
-    const products = await listProductsAction();
+    const res = await listProductsAction();
+    if (!Array.isArray(res)) throw new Error(`refused: ${res.error}`);
+    const products = res;
     expect(products[0].cost).toBeNull();
     expect(products[0].avgCost).toBeNull();
     expect(products[0].quoteDefaultMargin).toBeNull();
@@ -72,7 +74,9 @@ describe("listProductsAction — SEC-1 cost redaction", () => {
 
   it("with viewCost → real cost reaches the wire", async () => {
     h.viewCost = true;
-    const products = await listProductsAction();
+    const res = await listProductsAction();
+    if (!Array.isArray(res)) throw new Error(`refused: ${res.error}`);
+    const products = res;
     expect(products[0].cost).toBe(90);
     expect(products[0].avgCost).toBe(88);
   });
@@ -80,7 +84,9 @@ describe("listProductsAction — SEC-1 cost redaction", () => {
 
 describe("getInventoryReportDataAction — SEC-1 value redaction", () => {
   it("without viewCost → value columns null, units preserved", async () => {
-    const report = await getInventoryReportDataAction();
+    const res = await getInventoryReportDataAction();
+    if ("ok" in res) throw new Error(`refused: ${res.error}`);
+    const report = res;
     expect(report.totalValuation).toBeNull();
     expect(report.valuationByCategory[0].value).toBeNull();
     expect(report.aging[0].value).toBeNull();
@@ -90,7 +96,9 @@ describe("getInventoryReportDataAction — SEC-1 value redaction", () => {
 
   it("with viewCost → real values reach the wire", async () => {
     h.viewCost = true;
-    const report = await getInventoryReportDataAction();
+    const res = await getInventoryReportDataAction();
+    if ("ok" in res) throw new Error(`refused: ${res.error}`);
+    const report = res;
     expect(report.totalValuation).toBe(12500);
     expect(report.valuationByCategory[0].value).toBe(8000);
   });

@@ -129,6 +129,7 @@ import { CatalogProductsContext } from "./catalog-context";
 import { OfferAddonsContext } from "./addons-context";
 import { AddonPrompt, type AddonPromptData } from "./AddonPrompt";
 import { CommitStockDialog } from "./CommitStockDialog";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 interface Props {
   initial: Quote;
@@ -196,7 +197,7 @@ export function QuoteBuilder({
     let active = true;
     listProductsAction()
       .then((rows) => {
-        if (active) setCatalogProducts(rows);
+        if (active && !isRefusal(rows)) setCatalogProducts(rows);
       })
       .catch(() => {
         // leave catalog empty; SKU autocomplete falls back to free-text entry
@@ -572,7 +573,7 @@ export function QuoteBuilder({
     let active = true;
     listProjectsForSiteAction(siteId)
       .then((ps) => {
-        if (active) setSiteProjects(ps);
+        if (active) setSiteProjects(isRefusal(ps) ? [] : ps);
       })
       .catch(() => {
         if (active) setSiteProjects([]);
@@ -604,7 +605,7 @@ export function QuoteBuilder({
         const { renderPdfToImages } = await import(
           "@/lib/quote-drawings-render"
         );
-        const signedUrl = await getSignedDrawingsUrl(path);
+        const signedUrl = await getSignedDrawingsUrl(path, initial.id);
         const images = await renderPdfToImages(signedUrl);
         setDrawingsImagesByPath((prev) => ({ ...prev, [path]: images }));
       } catch (e) {
@@ -1290,10 +1291,13 @@ export function QuoteBuilder({
       // the client+opco candidates down to those on this quote's site (a
       // cross-site merge is almost always a mistake). Falls back to client+opco
       // when the quote has no site yet.
-      const [clientCands, siteCands] = await Promise.all([
+      const [clientRes, siteRes] = await Promise.all([
         listProjectsForClientAction(clientId, templateSlug),
         siteId ? listProjectsForSiteAction(siteId) : Promise.resolve([]),
       ]);
+      // Without Projects access these are refused: no candidates to offer.
+      const clientCands = isRefusal(clientRes) ? [] : clientRes;
+      const siteCands = isRefusal(siteRes) ? [] : siteRes;
       const onSite = new Set(siteCands.map((p) => p.id));
       setMergeCandidates(
         siteId ? clientCands.filter((p) => onSite.has(p.id)) : clientCands

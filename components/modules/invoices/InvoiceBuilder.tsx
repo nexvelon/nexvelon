@@ -80,6 +80,7 @@ import {
 import { cn } from "@/lib/utils";
 import { OPCO_LABEL, STATUS_LABEL, STATUS_TONE } from "./shared";
 import { InvoicePdfPane } from "./InvoicePdfPane";
+import { isRefusal } from "@/lib/permissions/refusal";
 
 function toNum(s: string): number {
   const n = Number(s);
@@ -167,7 +168,7 @@ export function InvoiceBuilder({ detail }: { detail: InvoiceDetail }) {
       }
       setInvoice(res.data.invoice);
       const fresh = await listInvoicePaymentsAction(invoice.id);
-      setPayments(fresh);
+      if (!isRefusal(fresh)) setPayments(fresh);
       reloadDeposits();
       setApplyOpen(false);
       toast.success("Deposit applied");
@@ -186,7 +187,7 @@ export function InvoiceBuilder({ detail }: { detail: InvoiceDetail }) {
       }
       setInvoice(res.data);
       const fresh = await listInvoicePaymentsAction(invoice.id);
-      setPayments(fresh);
+      if (!isRefusal(fresh)) setPayments(fresh);
       reloadDeposits();
       toast.success("Deposit returned to available credit");
     });
@@ -197,13 +198,13 @@ export function InvoiceBuilder({ detail }: { detail: InvoiceDetail }) {
   const reloadMaterials = () => {
     if (!invoice.project_id) return;
     listBillableMaterialsForProjectAction(invoice.project_id)
-      .then(setMaterials)
+      .then((r) => setMaterials(isRefusal(r) ? [] : r))
       .catch(() => setMaterials([]));
   };
   useEffect(() => {
     if (!invoice.project_id) return;
     listBillableMaterialsForProjectAction(invoice.project_id)
-      .then(setMaterials)
+      .then((r) => setMaterials(isRefusal(r) ? [] : r))
       .catch(() => setMaterials([]));
   }, [invoice.project_id]);
 

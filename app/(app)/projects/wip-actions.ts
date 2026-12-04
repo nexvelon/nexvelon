@@ -1,4 +1,5 @@
 "use server";
+import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
 
 // PROJ2-18 — WIP server actions.
@@ -66,6 +67,7 @@ export interface JobWipResult {
 }
 
 export async function getJobWipAction(jobId: string): Promise<ActionResult<JobWipResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const g = await gate();
     if (!g.ok) return g;
@@ -87,6 +89,7 @@ export interface ProjectWipResult {
 export async function getProjectWipAction(
   projectId: string
 ): Promise<ActionResult<ProjectWipResult>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const g = await gate();
     if (!g.ok) return g;
@@ -111,6 +114,7 @@ export async function getProjectWipAction(
 
 /** The portfolio is a cost/earning dashboard — financials:edit outright. */
 export async function getWipPortfolioAction(): Promise<ActionResult<WipPortfolio>> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "edit"))) {
@@ -125,6 +129,7 @@ export async function getWipPortfolioAction(): Promise<ActionResult<WipPortfolio
 export async function exportWipCsvAction(): Promise<
   ActionResult<{ csv: string; filename: string }>
 > {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
     if (!me || !(await can("financials", "edit"))) {

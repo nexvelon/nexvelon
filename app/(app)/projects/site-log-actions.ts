@@ -1,5 +1,5 @@
 "use server";
-import { adaptDbRole as adaptRole } from "@/lib/permissions/resolve";
+import { can } from "@/lib/permissions/resolve";
 
 // PROJ2-16 — site-log server actions. Reads gate projects:view, mutations
 // projects:edit. Photos upload through the shared signed-URL flow (no browser
@@ -25,7 +25,7 @@ import {
   type AddCrewInput,
 } from "@/lib/api/site-logs";
 import { getCurrentProfile } from "@/lib/auth/profile";
-import { hasPermission, type Action } from "@/lib/permissions";
+import { type Action } from "@/lib/permissions";
 
 export type ActionResult<T = unknown> =
   | { ok: true; data: T }
@@ -42,7 +42,7 @@ async function require(
 ): Promise<{ ok: true; actorId: string } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!hasPermission(adaptRole(me.role), "projects", action)) {
+  if (!(await can("projects", action))) {
     return { ok: false, error: "You don't have permission to manage this project." };
   }
   return { ok: true, actorId: me.id };
