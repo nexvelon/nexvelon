@@ -160,24 +160,14 @@ export async function createClient(payload: DbClientInsert): Promise<DbClient> {
     const prefix = OPCO_PREFIX[finalPayload.default_opco ?? ""] ?? "XX";
     const codePrefix = `C-${prefix}-${year}-`;
 
-    const { data: existing } = await supabase
-      .from("clients")
-      .select("client_code")
-      .eq("default_opco", finalPayload.default_opco ?? "")
-      .like("client_code", `${codePrefix}%`)
-      .order("client_code", { ascending: false })
-      .limit(1);
-
-    let nextNum = 1;
-    if (existing && existing.length > 0 && existing[0].client_code) {
-      const lastCode = existing[0].client_code as string;
-      const match = lastCode.match(/-(\d{4})$/);
-      if (match) {
-        nextNum = parseInt(match[1], 10) + 1;
-      }
-    }
-
-    finalPayload.client_code = `${codePrefix}${String(nextNum).padStart(4, "0")}`;
+    // SCOPE-3 — counted across ALL clients by a SECURITY DEFINER function (0145).
+    // A MAX+1 over this session's rows only saw the caller's clients, so a Sales
+    // Rep (who sees none of the existing ones) computed a code already in use.
+    const { data: code, error: codeErr } = await supabase.rpc("nx_next_client_code", {
+      p_prefix: codePrefix,
+    });
+    if (codeErr) throw new Error(`createClient: ${codeErr.message}`);
+    finalPayload.client_code = String(code);
   }
 
   const { data, error } = await supabase
@@ -341,34 +331,27 @@ export async function createSite(payload: DbSiteInsert): Promise<DbSite> {
     const clientCode = clientRow?.client_code;
     if (clientCode) {
       const prefix = `S-${clientCode}-`;
-      const { data: existing } = await supabase
-        .from("sites")
-        .select("site_code")
-        .like("site_code", `${prefix}%`)
-        .order("site_code", { ascending: false })
-        .limit(1);
-
-      let next = 1;
-      if (existing && existing.length > 0 && existing[0].site_code) {
-        const match = (existing[0].site_code as string).match(/-(\d+)$/);
-        if (match) {
-          next = parseInt(match[1], 10) + 1;
-        }
-      }
-
-      finalPayload = {
-        ...payload,
-        site_code: `${prefix}${next.toString().padStart(3, "0")}`,
-      };
+      // SCOPE-3 — counted across ALL sites (0145), not just the caller's.
+      const { data: code, error: codeErr } = await supabase.rpc("nx_next_site_code", {
+        p_prefix: prefix,
+      });
+      if (codeErr) throw new Error(`createSite: ${codeErr.message}`);
+      finalPayload = { ...payload, site_code: String(code) };
     }
   }
 
-  const { data, error } = await supabase
-    .from("sites")
-    .insert(finalPayload)
-    .select("*")
-    .single();
+  // SCOPE-3 — insert WITHOUT returning, then read it back. A Sales Rep can see a
+  // site only once they hold it, and the trigger that gives the creator the site
+  // runs after the insert — so INSERT … RETURNING would be refused for them.
+  const id = crypto.randomUUID();
+  const { error } = await supabase.from("sites").insert({ ...finalPayload, id });
   if (error) throw new Error(`createSite: ${error.message}`);
+  const { data, error: readErr } = await supabase
+    .from("sites")
+    .select("*")
+    .eq("id", id)
+    .single();
+  if (readErr) throw new Error(`createSite: ${readErr.message}`);
   return data as DbSite;
 }
 

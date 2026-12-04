@@ -222,14 +222,16 @@ async function applyBillingSameAsSite<T extends DbClientInsert | DbClientUpdate>
 // SCOPE-1 — client/site/contact writes had NO permission check: any signed-in user
 // could create, edit or delete clients, sites and contacts. Each now needs the
 // clients permission for what it does (create · edit · delete), resolved
-// server-side through can() (DB matrix + per-user overrides). Sales Reps no
-// longer hold clients:create (migration 0141): an Admin creates clients and
-// sites and assigns them. RLS additionally limits writes to visible rows.
+// server-side through can() (DB matrix + per-user overrides). SCOPE-3 — adding a
+// client needs clients:create and adding a site needs sites:create (separate
+// cells; Sales Rep holds both by default). RLS additionally limits writes to
+// visible rows and re-checks the same permission (nx_has_perm, migration 0145).
 const CLIENT_WRITE_DENIED: Record<"create" | "edit" | "delete", string> = {
-  create: "Only an Admin can add clients and sites. Ask an Admin to add it and assign you its sites.",
+  create: "You don't have permission to add clients.",
   edit: "You don't have permission to change clients, sites or contacts.",
   delete: "You don't have permission to remove clients, sites or contacts.",
 };
+const SITE_CREATE_DENIED = "You don't have permission to add sites.";
 
 async function requireClientWrite(
   action: "create" | "edit" | "delete"
@@ -238,6 +240,19 @@ async function requireClientWrite(
   if (!me) return { ok: false, error: "You're not signed in." };
   if (!(await can("clients", action))) return { ok: false, error: CLIENT_WRITE_DENIED[action] };
   return null;
+}
+
+/** SCOPE-3 — the signed-in creator, or a refusal. The creator always comes from
+ *  the session, never from the browser's payload. */
+async function requireCreator(
+  resource: "clients" | "sites"
+): Promise<{ ok: false; error: string } | { ok: true; userId: string }> {
+  const me = await getCurrentProfile();
+  if (!me) return { ok: false, error: "You're not signed in." };
+  if (!(await can(resource, "create"))) {
+    return { ok: false, error: resource === "clients" ? CLIENT_WRITE_DENIED.create : SITE_CREATE_DENIED };
+  }
+  return { ok: true, userId: me.id };
 }
 
 export async function getCurrentUserIsAdminAction(): Promise<
@@ -300,14 +315,15 @@ export async function createClientAction(
   payload: DbClientInsert
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const denied = await requireClientWrite("create");
-    if (denied) return denied;
+    const who = await requireCreator("clients");
+    if (!who.ok) return who;
     const invalid = await validateClientPayload(payload);
     if (invalid) return invalid;
     // No site exists yet on first create, so the billing-copy is a no-op
     // here; kept for symmetry / future create-with-site flows.
     const finalPayload = await applyBillingSameAsSite(payload, null);
-    const row = await createClient(finalPayload);
+    // SCOPE-3 — the creator is the session user (a rep sees the clients they add).
+    const row = await createClient({ ...finalPayload, created_by: who.userId });
     // ACT-1: best-effort log; never blocks the main mutation.
     await logActivity("client", row.id, "create", {});
     revalidatePath("/clients");
@@ -547,9 +563,10 @@ export async function createSiteAction(
   payload: DbSiteInsert
 ): Promise<ActionResult<{ id: string }>> {
   try {
-    const denied = await requireClientWrite("create");
-    if (denied) return denied;
-    const row = await createSite(payload);
+    const who = await requireCreator("sites");
+    if (!who.ok) return who;
+    // SCOPE-3 — the creator is the session user; the database gives them the site.
+    const row = await createSite({ ...payload, created_by: who.userId });
     await logActivity("site", row.id, "create", {}, siteRollup(row));
     revalidatePath("/clients");
     return { ok: true, data: { id: row.id } };

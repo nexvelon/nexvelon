@@ -240,6 +240,17 @@ Each line is scoped to a single Claude Code paste.
       - service contracts have no "sold by" owner (creator only);
       - quotes keep no separate creator (a reassigned quote loses who drafted it);
       - an own-only rep can't hand a quote to another rep (an Admin can).
+  - **✅ SCOPE-3 (2026-12-04, migration 0145):**
+    - Sales Reps create their own clients and sites. `clients:create` was granted to Sales Rep, and
+      `sites:create` is a new, separate permission; both are editable per role and audited.
+    - A client is visible to "a site I hold OR a client I created", for reading and writing. The
+      creator of a new site is given it in `site_assignments` by a trigger.
+    - All 4 existing clients and 6 existing sites were left with **no creator** (Jay's decision):
+      none can surface to a rep.
+    - Design and proof: `docs/SCOPE3_CREATE_CLIENTS_SITES.md`.
+    - **Follow-up:** client codes are unique but chosen by a MAX+1 with no reservation, so two
+      creates in the same instant can collide (the second fails loudly). Use a counter if it
+      ever happens.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

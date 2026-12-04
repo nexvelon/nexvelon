@@ -7,12 +7,12 @@
 
 import { NewClientPageClient } from "./NewClientPageClient";
 import { can } from "@/lib/permissions/resolve";
-import { NO_CREATE_REASON } from "@/components/scope/NoCreateReason";
+import { NO_CREATE_CLIENT_REASON, NO_CREATE_HINT } from "@/components/scope/NoCreateReason";
 
 export const dynamic = "force-dynamic";
 
 export default async function NewClientPage() {
-  // SCOPE-1 — only Admins create clients; say so instead of a form that would fail.
+  // SCOPE-1/3 — needs clients:create; say so instead of a form that would fail.
   if (!(await can("clients", "create"))) return <CreateDenied />;
   return <NewClientPageClient />;
 }
@@ -20,9 +20,9 @@ export default async function NewClientPage() {
 function CreateDenied() {
   return (
     <div className="bg-card mx-auto mt-10 max-w-md rounded-md border border-[var(--border)] p-6 text-center text-sm">
-      <p className="font-medium">{NO_CREATE_REASON}</p>
+      <p className="font-medium">{NO_CREATE_CLIENT_REASON}</p>
       <p className="text-muted-foreground mt-2 text-xs">
-        Ask an Admin to add it and assign you its sites.
+        {NO_CREATE_HINT}
       </p>
     </div>
   );

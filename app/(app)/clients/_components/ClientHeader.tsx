@@ -121,7 +121,7 @@ export function ClientHeader({
             <Edit3 className="h-3 w-3" />
             Edit
           </button>
-          <Can resource="clients" action="create" fallback={<NoCreateReason />}>
+          <Can resource="sites" action="create" fallback={<NoCreateReason what="sites" />}>
             <button
               type="button"
               onClick={onAddSite}

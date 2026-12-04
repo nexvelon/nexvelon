@@ -23,7 +23,10 @@ export type Resource =
   // SCOPE-2 — not a module: the records level. records:viewAll = "all on my sites";
   // without it a non-Admin sees only records they own or created (own only).
   // Only Admin holds it by default; Jay grants it per role or per person.
-  | "records";
+  | "records"
+  // SCOPE-3 — not a module (sites are browsed under Clients): sites:create = may add
+  // a site, separately from clients:create. The creator is given the site they add.
+  | "sites";
 
 export type Action =
   | "view"
@@ -61,6 +64,7 @@ export const ALL_RESOURCES: Resource[] = [
   "rmas",
   "activity",
   "records",
+  "sites",
 ];
 
 export const ALL_ACTIONS: Action[] = [
@@ -84,8 +88,12 @@ function full(): Permission[] {
 }
 
 function viewAll(): Permission[] {
-  // "records" is a level, not a module to view — viewAll() never grants it.
-  return ALL_RESOURCES.filter((r) => r !== "records").map((r) => ({ resource: r, action: "view" as const }));
+  // "records" is a level and "sites" only carries sites:create — neither is a
+  // module to view, so viewAll() grants neither.
+  return ALL_RESOURCES.filter((r) => r !== "records" && r !== "sites").map((r) => ({
+    resource: r,
+    action: "view" as const,
+  }));
 }
 
 function crud(resources: Resource[]): Permission[] {
@@ -119,9 +127,12 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
         ].includes(p.resource)
     ),
     ...crud(["quotes"]),
-    // SCOPE-1 — Sales Reps edit the clients they can see (through their assigned
-    // sites) but can't CREATE clients or sites: an Admin creates and assigns them.
+    // SCOPE-1 — Sales Reps edit the clients they can see. SCOPE-3 — they also add
+    // their own clients and sites: they see a client they created, and are given
+    // the site they add. Existing clients (no recorded creator) stay hidden.
     { resource: "clients", action: "edit" },
+    { resource: "clients", action: "create" },
+    { resource: "sites", action: "create" },
     { resource: "projects", action: "view" },
     { resource: "inventory", action: "view" },
     // Sales Reps explicitly cannot see inventory cost columns.
