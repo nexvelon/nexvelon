@@ -241,12 +241,12 @@ describe("who can see this site — Admin-only, audited", () => {
 
 describe("the scope line (§2.8)", () => {
   it("a user with no sites is told why everything is empty", () => {
-    expect(scopeBannerText({ kind: "sites", siteIds: [] })).toBe(SCOPE_EMPTY_TEXT);
+    expect(scopeBannerText({ kind: "sites", siteIds: [], ownOnly: false })).toBe(SCOPE_EMPTY_TEXT);
     expect(SCOPE_EMPTY_TEXT).toMatch(/No sites are assigned to you yet/);
   });
   it("a scoped user sees how many sites they hold", () => {
-    expect(scopeBannerText({ kind: "sites", siteIds: ["a", "b"] })).toBe("Showing records for the 2 sites assigned to you.");
-    expect(scopeBannerText({ kind: "sites", siteIds: ["a"] })).toMatch(/the 1 site assigned/);
+    expect(scopeBannerText({ kind: "sites", siteIds: ["a", "b"], ownOnly: false })).toBe("Showing records for the 2 sites assigned to you.");
+    expect(scopeBannerText({ kind: "sites", siteIds: ["a"], ownOnly: false })).toMatch(/the 1 site assigned/);
   });
   it("Admin, or an unreadable scope, shows nothing", () => {
     expect(scopeBannerText({ kind: "all" })).toBeNull();

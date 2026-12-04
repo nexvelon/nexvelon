@@ -1,8 +1,9 @@
 // DASH-1 — the ONE decision of how broad a person's dashboard is. Every
 // dashboard widget and action asks this; none decides for itself.
 //
-//   "company" — company-wide figures. Active Admins always. Anyone else only if
-//               they hold dashboard:viewAll, which Jay sets per role (Users &
+//   "company" — figures over every record they can see. Active Admins always.
+//               Anyone else only at the "all on my sites" records level
+//               (records:viewAll, SCOPE-2), which Jay sets per role (Users &
 //               Permissions → Role Baselines) or per person (a user override).
 //   "own"     — the default for every non-Admin: only records they own, inside
 //               the sites they hold (SCOPE-1). See lib/api/dashboard.ts "Owner".

@@ -116,6 +116,26 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Everywhere — you see your own records, not other people's (SCOPE-2)
+
+- **Everyone except Admins now sees only their own records:**
+  - quotes they own;
+  - projects they manage or created;
+  - service contracts, invoices, purchase orders, returns, devices and schedule jobs they created;
+  - anything on their own projects.
+  This applies on the sites assigned to them, and everywhere: lists, search, record pages,
+  dashboard numbers, reports and exports. Two reps on the same site no longer see each other's
+  work.
+- **The line at the top of every page now says "Only your own records are shown."**, so a short or
+  empty list explains itself.
+- **Admins choose the level.** In Users & Permissions → Role Baselines, tick **records · viewAll**
+  for a role so its people see every record on their sites, or grant it to one person from their
+  permissions. It's audited and takes effect straight away. Admins always see everything.
+- **Commissioning items are not yet limited this way.** They record no person at all, so for now
+  they show to anyone holding the site.
+- **Fixed:** a signed-in user could give themselves extra permissions behind the scenes. Only
+  Admins can now change anyone's permissions.
+
 ### Sidebar — modules you can't use are gone, not greyed out (NAV-1)
 
 - **The sidebar shows only the modules your role can use.** Modules you can't

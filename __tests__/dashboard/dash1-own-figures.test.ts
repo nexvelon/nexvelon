@@ -305,10 +305,10 @@ describe("Admin is unchanged", () => {
 });
 
 describe("widening a role's breadth changes the figures with no code change", () => {
-  it("granting dashboard:viewAll in the DB turns R1's own figures into company-wide ones", async () => {
+  it("granting records:viewAll in the DB turns R1's own figures into company-wide ones", async () => {
     const before = ok(await getDashboardKpisAction({}));
     expect(before.operational.quotes?.open_quotes).toBe(2);
-    h.dbGrants.add("dashboard:viewAll"); // what Jay ticks in Role Baselines (or a per-user override)
+    h.dbGrants.add("records:viewAll"); // SCOPE-2 level, what Jay ticks in Role Baselines (or a per-user override)
     const after = ok(await getDashboardKpisAction({}));
     expect(after.operational.quotes).toEqual({ open_quotes: 4, open_quotes_value: 1400 });
     expect(ok(await getRecentActivityAction()).items.length).toBe(3);
