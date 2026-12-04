@@ -41,7 +41,6 @@ import {
 import { formatCurrency, businessDateISO } from "@/lib/format";
 import {
   newId,
-  nextQuoteNumber,
   totalValue,
   weightedPipelineValue,
   QUOTE_STATUS_ORDER,
@@ -161,7 +160,9 @@ export function QuotesView({
         const dup: Quote = {
           ...q,
           id: newId("q"),
-          number: nextQuoteNumber(),
+          // DATA-FIX-1 — left blank so the server mints the next sequential number
+          // (it was a client-side timestamp, which could collide).
+          number: "",
           status: "Draft",
           createdAt: businessDateISO(),
           projectId: undefined,
@@ -173,7 +174,7 @@ export function QuotesView({
           return;
         }
         toast.success(`Duplicated ${q.number}`, {
-          description: `Created ${dup.number} as a Draft.`,
+          description: `Created ${res.data.number} as a Draft.`,
         });
         router.refresh();
       },

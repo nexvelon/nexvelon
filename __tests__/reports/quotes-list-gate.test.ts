@@ -16,7 +16,7 @@ vi.mock("@/lib/api/quotes", () => ({
   listProjectsReferencingQuote: vi.fn(),
   upsertQuote: vi.fn(),
   mintQuoteNumber: vi.fn(),
-  findQuoteIdByNumber: vi.fn(),
+  quoteNumberTaken: vi.fn(async () => false),
   updateQuoteNumber: vi.fn(),
   updateQuoteDate: vi.fn(),
 }));

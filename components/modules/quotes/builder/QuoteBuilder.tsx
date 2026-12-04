@@ -250,12 +250,6 @@ export function QuoteBuilder({
   // Editable-header + duplicate state.
   const [duplicating, setDuplicating] = useState(false);
   const [dupConfirmOpen, setDupConfirmOpen] = useState(false);
-  // Duplicate-NUMBER warning: set when updateQuoteNumberAction reports a clash.
-  const [dupNumberPrompt, setDupNumberPrompt] = useState<{
-    number: string;
-    existingId: string;
-    prev: string;
-  } | null>(null);
   // REJECT — committed revision metadata (jsonb-persisted; banner-displayed
   // when status === "Revision") + the dialog's draft fields. Storage field
   // names stay rejection*/rejected* (stable storage); display says "Revision".
@@ -1341,45 +1335,28 @@ export function QuoteBuilder({
     }
   };
 
-  // Editable header — quote number. Persists immediately for saved quotes; a new
-  // (unsaved) quote keeps the change local and lets autosave carry it. Duplicate
-  // numbers surface a confirm dialog before the forced write.
-  const handleNumberChange = async (
-    next: string,
-    force = false,
-    prevOverride?: string
-  ) => {
-    const prev = prevOverride ?? number;
+  // Editable header — quote number. A quote that is already stored changes its
+  // number only through updateQuoteNumberAction; a never-saved quote keeps the
+  // change local and its first save carries it. DATA-FIX-1: a number another
+  // quote already uses is refused outright (no "save anyway").
+  const handleNumberChange = async (next: string) => {
+    const prev = number;
     setNumber(next); // optimistic
-    if (isNew) return; // no persisted row yet — first save writes it
+    // Never saved yet (a new quote before its first save) — the first save writes it.
+    if (isNew && lastSavedSigRef.current === "") return;
     const res = await updateQuoteNumberAction({
       quoteId: initial.id,
       newNumber: next,
-      force,
     });
-    if (res.ok) {
-      setDupNumberPrompt(null);
-      return;
-    }
-    if (res.error === "duplicate_exists" && res.existing_quote_id) {
-      setDupNumberPrompt({ number: next, existingId: res.existing_quote_id, prev });
-      return; // keep the optimistic value; the dialog resolves it
-    }
-    setNumber(prev); // invalid_format / forbidden / other → revert
+    if (res.ok) return;
+    setNumber(prev);
     toast.error(
-      res.error === "invalid_format"
-        ? "That quote number format isn't allowed."
-        : `Couldn't update the number: ${res.error}`
+      res.error === "duplicate_exists"
+        ? `Quote number ${next} is already used by another quote. Choose a different number.`
+        : res.error === "invalid_format"
+          ? "That quote number format isn't allowed."
+          : `Couldn't update the number: ${res.error}`
     );
-  };
-  const confirmDuplicateNumber = () => {
-    if (dupNumberPrompt) {
-      void handleNumberChange(dupNumberPrompt.number, true, dupNumberPrompt.prev);
-    }
-  };
-  const cancelDuplicateNumber = () => {
-    if (dupNumberPrompt) setNumber(dupNumberPrompt.prev);
-    setDupNumberPrompt(null);
   };
 
   // Editable header — quote date (the date shown on the PDF).
@@ -2033,38 +2010,6 @@ export function QuoteBuilder({
         </DialogContent>
       </Dialog>
 
-      {/* Duplicate-NUMBER warning — the entered number is already in use. */}
-      <Dialog
-        open={dupNumberPrompt !== null}
-        onOpenChange={(o) => !o && cancelDuplicateNumber()}
-      >
-        <DialogContent className="max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="font-serif">Duplicate quote number</DialogTitle>
-            <DialogDescription>
-              Quote number{" "}
-              <span className="font-mono font-semibold">
-                {dupNumberPrompt?.number}
-              </span>{" "}
-              already exists on another quote. Duplicate quote numbers make
-              quotes harder to identify. Save this quote with a duplicate number
-              anyway?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={cancelDuplicateNumber}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              onClick={confirmDuplicateNumber}
-              className="bg-amber-600 text-white hover:bg-amber-700"
-            >
-              Save with duplicate
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
     </OfferAddonsContext.Provider>
     </StockPlanContext.Provider>

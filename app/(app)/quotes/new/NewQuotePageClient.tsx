@@ -6,10 +6,11 @@
 // receives the server-fetched + adapted clients/sites/owner and builds the
 // `initial` Quote shape that QuoteBuilder consumes.
 
-import { useMemo } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { QuoteBuilder } from "@/components/modules/quotes/builder/QuoteBuilder";
 import { useQuotesLoaded } from "@/lib/quote-store";
+import { mintQuoteNumberAction } from "@/app/(app)/quotes/actions";
 import {
   DEFAULT_TAX_RATE,
   DEFAULT_TERMS,
@@ -38,12 +39,6 @@ interface Props {
    * (resolved server-side). A new quote seeds from the default template's entry.
    */
   defaultTermsByTemplate: Record<QuoteTemplateSlug, string>;
-  /**
-   * 0089 — sequential quote number minted server-side (Q-10000, …). Null only
-   * if the RPC failed, in which case we fall back to the legacy timestamp
-   * generator so quote creation is never blocked.
-   */
-  initialNumber: string | null;
 }
 
 export function NewQuotePageClient({
@@ -52,18 +47,67 @@ export function NewQuotePageClient({
   owner,
   classifications,
   defaultTermsByTemplate,
-  initialNumber,
 }: Props) {
   const quotesLoaded = useQuotesLoaded();
 
-  const initial = useMemo<Quote>(() => {
-    // Calendar dates in the business timezone (America/Toronto) — never via
-    // toISOString(), which rolls to tomorrow after ~8pm Eastern.
-    return {
+  // DATA-FIX-1 — mint the number ONCE per screen (the ref survives React's
+  // dev double-mount). Falls back to the legacy timestamp number only if the
+  // mint fails; the server re-mints on save if that number is ever in use.
+  const [number, setNumber] = useState<string | null>(null);
+  const minted = useRef(false);
+  useEffect(() => {
+    if (minted.current) return;
+    minted.current = true;
+    mintQuoteNumberAction()
+      .then((res) => setNumber(res.ok ? res.data : nextQuoteNumber()))
+      .catch(() => setNumber(nextQuoteNumber()));
+  }, []);
+
+  // DATA-FIX-1 — the new quote is built ONCE and never rebuilt. It used to be a
+  // useMemo keyed on props, so a server re-render (every autosave revalidates
+  // /quotes) produced a new quote with a new id while the builder kept the old
+  // number: the next autosave inserted a second row with the same number.
+  const initialRef = useRef<Quote | null>(null);
+  if (!quotesLoaded || number === null) {
+    return (
+      <div className="text-muted-foreground p-8 text-center text-sm">
+        Loading…
+      </div>
+    );
+  }
+  if (!initialRef.current) {
+    initialRef.current = buildNewQuote({
+      number,
+      ownerId: owner.id,
+      terms: defaultTermsByTemplate[DEFAULT_QUOTE_TEMPLATE_SLUG] ?? DEFAULT_TERMS,
+    });
+  }
+  const initial = initialRef.current;
+
+  return (
+    <QuoteBuilder
+      initial={initial}
+      isNew
+      clientsOverride={clients}
+      sitesByClientOverride={sitesByClient}
+      ownerOverride={owner}
+      classifications={classifications}
+      defaultTermsByTemplate={defaultTermsByTemplate}
+    />
+  );
+}
+
+/** A fresh, unsaved quote. Pure — the caller decides when (once) to build it. */
+export function buildNewQuote(args: {
+  number: string;
+  ownerId: string;
+  terms: string;
+}): Quote {
+  // Calendar dates in the business timezone (America/Toronto) — never via
+  // toISOString(), which rolls to tomorrow after ~8pm Eastern.
+  return {
       id: newId("q"),
-      // 0089 — prefer the server-minted sequential number; fall back to the
-      // legacy timestamp generator only if the RPC failed.
-      number: initialNumber ?? nextQuoteNumber(),
+      number: args.number,
       name: "",
       clientId: "",
       siteId: "",
@@ -72,7 +116,7 @@ export function NewQuotePageClient({
       // 0088 — the editable quote date defaults to today (the creation date).
       quoteDate: businessDateISO(),
       expiresAt: businessDatePlusDaysISO(30),
-      ownerId: owner.id,
+      ownerId: args.ownerId,
       paymentTerms: "Net 30",
       taxRate: DEFAULT_TAX_RATE,
       projectType: "New Install",
@@ -84,8 +128,7 @@ export function NewQuotePageClient({
         },
       ],
       items: [],
-      terms:
-        defaultTermsByTemplate[DEFAULT_QUOTE_TEMPLATE_SLUG] ?? DEFAULT_TERMS,
+      terms: args.terms,
       internalNotes: "",
       discount: 0,
       discountType: "pct",
@@ -105,33 +148,5 @@ export function NewQuotePageClient({
       showMasterPart: false, // CAT-2 default OFF
       showName: true, // QB-4 default ON
       showDescription: true, // QB-4 default ON
-    };
-    // F-1b: computed once the DB quote list has loaded so nextQuoteNumber sees
-    // every existing quote. `quotesLoaded` in the deps re-derives `initial` the
-    // moment hydration completes (the render is gated on it below, so this runs
-    // effectively once — when loaded flips true).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [owner.id, quotesLoaded, initialNumber]);
-
-  // Defer the builder until quotes have loaded — otherwise nextQuoteNumber would
-  // mint Q-…-0001 against an empty list and collide with existing quotes.
-  if (!quotesLoaded) {
-    return (
-      <div className="text-muted-foreground p-8 text-center text-sm">
-        Loading…
-      </div>
-    );
-  }
-
-  return (
-    <QuoteBuilder
-      initial={initial}
-      isNew
-      clientsOverride={clients}
-      sitesByClientOverride={sitesByClient}
-      ownerOverride={owner}
-      classifications={classifications}
-      defaultTermsByTemplate={defaultTermsByTemplate}
-    />
-  );
+  };
 }
