@@ -183,6 +183,11 @@ Each line is scoped to a single Claude Code paste.
   - **Design and surface table:** `docs/SCOPE1_SITE_VISIBILITY.md`.
   - **Guard:** `__tests__/scope/scope1-guard.test.ts` fails if a new site-linked table isn't
     scoped or allowlisted.
+  - **✅ SCOPE-1B (2026-12-04):** grant several people and roles to a site in one action. The batch is
+    one INSERT, so it is all or nothing, with one audit row per grant. Already-granted entries are
+    shown as granted, role rows show their reach, and a redundant person is flagged. Search covers
+    both groups. It is built from the shared picker parts (`components/pickers/PickerParts.tsx`),
+    which the quote recipient picker now uses too. No schema change.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

@@ -229,35 +229,7 @@ describe("who can see this site — Admin-only, audited", () => {
     expect(h.inserts).toEqual([]);
   });
 
-  it("an Admin grants to a user and the site's timeline records it", async () => {
-    as("Admin");
-    const res = await grantSiteAccessAction({ siteId: "s2", userId: "u1" });
-    expect(res.ok).toBe(true);
-    expect(h.inserts[0]).toMatchObject({ site_id: "s2", user_id: "u1", role: null, created_by: "admin" });
-    expect(h.activity[0].slice(0, 4)).toEqual(["site", "s2", "update", { site_access: { from: null, to: "granted user:u1" } }]);
-  });
-
-  it("an Admin grants to a role", async () => {
-    as("Admin");
-    await grantSiteAccessAction({ siteId: "s2", role: "SalesRep" });
-    expect(h.inserts[0]).toMatchObject({ site_id: "s2", user_id: null, role: "SalesRep" });
-  });
-
-  it("refuses granting to Admin (they already see everything) or to nobody", async () => {
-    as("Admin");
-    expect((await grantSiteAccessAction({ siteId: "s2", role: "Admin" })).ok).toBe(false);
-    expect((await grantSiteAccessAction({ siteId: "s2" })).ok).toBe(false);
-    expect(h.inserts).toEqual([]);
-  });
-
-  it("a duplicate grant says so", async () => {
-    as("Admin");
-    h.insertError = { code: "23505", message: "dup" };
-    expect(await grantSiteAccessAction({ siteId: "s2", userId: "u1" })).toEqual({
-      ok: false,
-      error: "They can already see this site.",
-    });
-  });
+  // Grants by an Admin (single and batch) are covered in scope1b-multi-grant.test.ts.
 
   it("revoke is audited with what was removed", async () => {
     as("Admin");

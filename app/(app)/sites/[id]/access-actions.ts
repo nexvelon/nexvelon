@@ -4,6 +4,11 @@
 // user or a role. Each change writes a §5 activity row on the site
 // (changes.site_access { from, to }), so the site's timeline shows who granted
 // or removed access and when.
+//
+// SCOPE-1B — several people and roles are granted in ONE action
+// (grantSiteAccessManyAction): one INSERT of all the rows, so either every grant
+// lands or none does, then one audit row per grant. The single grant is the same
+// action with one entry, so both write identical rows.
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -12,6 +17,7 @@ import { logActivity } from "@/lib/api/activity-log";
 import { REAL_ROLES } from "@/lib/permissions/roles";
 import { ROLE_LABELS } from "@/lib/permissions";
 import type { Role } from "@/lib/types";
+import { validateBatch, type Entry } from "@/lib/scope/site-access-picker";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
@@ -26,8 +32,9 @@ interface SiteAccessRow {
 interface SiteAccessData {
   rows: SiteAccessRow[];
   /** Active non-Admin users who could be granted (Admins already see everything). */
-  users: { id: string; label: string }[];
-  roles: { value: Role; label: string }[];
+  users: { id: string; label: string; role: string; roleLabel: string }[];
+  /** Every non-Admin role, with how many active people hold it today. */
+  roles: { value: Role; label: string; count: number }[];
 }
 
 function personLabel(p: { display_name: string | null; first_name: string | null; last_name: string | null; email: string | null }) {
@@ -59,9 +66,20 @@ export async function listSiteAccessAction(siteId: string): Promise<Result<SiteA
       }),
       users: (people ?? [])
         .filter((p) => p.role !== "Admin")
-        .map((p) => ({ id: p.id as string, label: personLabel(p as never) }))
+        .map((p) => ({
+          id: p.id as string,
+          label: personLabel(p as never),
+          role: p.role as string,
+          roleLabel: ROLE_LABELS[p.role as Role] ?? String(p.role),
+        }))
         .sort((a, b) => a.label.localeCompare(b.label)),
-      roles: REAL_ROLES.filter((r) => r !== "Admin").map((r) => ({ value: r, label: ROLE_LABELS[r] })),
+      // A role grant matches profiles.role exactly (nx_visible_site_ids), so the
+      // count is active profiles with exactly that role value.
+      roles: REAL_ROLES.filter((r) => r !== "Admin").map((r) => ({
+        value: r,
+        label: ROLE_LABELS[r],
+        count: (people ?? []).filter((p) => p.role === r).length,
+      })),
     },
   };
 }
@@ -71,35 +89,63 @@ async function siteName(supabase: Awaited<ReturnType<typeof createClient>>, site
   return (data?.name as string | undefined) ?? null;
 }
 
+export async function grantSiteAccessManyAction(input: {
+  siteId: string;
+  entries: Entry[];
+}): Promise<Result<{ granted: number }>> {
+  const gate = await requireAdmin();
+  if (!gate.ok) return { ok: false, error: gate.error };
+  const supabase = await createClient();
+  const [{ data: existing, error: eErr }, { data: active, error: aErr }] = await Promise.all([
+    supabase.from("site_assignments").select("user_id, role").eq("site_id", input.siteId),
+    supabase.from("profiles").select("id, role").eq("status", "Active"),
+  ]);
+  if (eErr || aErr) return { ok: false, error: "Couldn't check who can see this site. Nothing was granted." };
+  const checked = validateBatch({
+    entries: input.entries,
+    granted: (existing ?? []).map((g) => ({ userId: (g.user_id as string) ?? null, role: (g.role as string) ?? null })),
+    validRoles: REAL_ROLES,
+    // Admins already see everything, so they aren't offered and can't be granted.
+    activeUserIds: new Set((active ?? []).filter((p) => p.role !== "Admin").map((p) => p.id as string)),
+  });
+  if (!checked.ok) return { ok: false, error: checked.error };
+
+  // ONE statement: all rows or none (a duplicate from a concurrent grant fails the lot).
+  const { error } = await supabase
+    .from("site_assignments")
+    .insert(checked.rows.map((r) => ({ site_id: input.siteId, ...r, created_by: gate.profile.id })));
+  if (error) {
+    if (error.code === "23505") return { ok: false, error: "Someone chosen can already see this site. Nothing was granted." };
+    return { ok: false, error: "Couldn't grant access. Nothing was granted." };
+  }
+
+  // §5 — one audit row per grant.
+  const entityLabel = await siteName(supabase, input.siteId);
+  for (const r of checked.rows) {
+    const label = r.role ? `role:${r.role}` : `user:${r.user_id}`;
+    await logActivity("site", input.siteId, "update", { site_access: { from: null, to: `granted ${label}` } }, { entityLabel });
+  }
+  revalidatePath(`/sites/${input.siteId}`);
+  return { ok: true, data: { granted: checked.rows.length } };
+}
+
+/** One person or one role — the same path as a batch of one. */
 export async function grantSiteAccessAction(input: {
   siteId: string;
   userId?: string | null;
   role?: Role | null;
-}): Promise<Result<{ id: string }>> {
-  const gate = await requireAdmin();
-  if (!gate.ok) return { ok: false, error: gate.error };
+}): Promise<Result<{ granted: number }>> {
   const userId = input.userId || null;
   const role = input.role || null;
-  if ((userId === null) === (role === null)) return { ok: false, error: "Choose one person or one role." };
-  if (role && (role === "Admin" || !REAL_ROLES.includes(role))) {
-    return { ok: false, error: "Admins already see every site; choose another role." };
+  if ((userId === null) === (role === null)) {
+    const gate = await requireAdmin();
+    if (!gate.ok) return { ok: false, error: gate.error };
+    return { ok: false, error: "Choose one person or one role." };
   }
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("site_assignments")
-    .insert({ site_id: input.siteId, user_id: userId, role, created_by: gate.profile.id })
-    .select("id")
-    .single();
-  if (error) {
-    if (error.code === "23505") return { ok: false, error: "They can already see this site." };
-    return { ok: false, error: "Couldn't grant access. Nothing was changed." };
-  }
-  const label = role ? `role:${role}` : `user:${userId}`;
-  await logActivity("site", input.siteId, "update", { site_access: { from: null, to: `granted ${label}` } }, {
-    entityLabel: await siteName(supabase, input.siteId),
+  return grantSiteAccessManyAction({
+    siteId: input.siteId,
+    entries: [userId ? { kind: "user", id: userId } : { kind: "role", id: role as string }],
   });
-  revalidatePath(`/sites/${input.siteId}`);
-  return { ok: true, data: { id: data.id as string } };
 }
 
 export async function revokeSiteAccessAction(input: { siteId: string; assignmentId: string }): Promise<Result<null>> {

@@ -8,7 +8,8 @@ import { businessDateTime } from "@/lib/format";
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Send, Copy, Check, Trash2, X, Search } from "lucide-react";
+import { Send, Copy, Check, Trash2, X } from "lucide-react";
+import { PickerChip, PickerList, PickerOptionRow, PickerSearch } from "@/components/pickers/PickerParts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useRole } from "@/lib/role-context";
@@ -226,16 +227,8 @@ export function QuotePortalPanel({ quoteId }: { quoteId: string; defaultEmail?: 
 
               {/* Picker */}
               <div className="mt-3">
-                <div className="relative">
-                  <Search className="text-muted-foreground absolute left-2 top-2.5 h-4 w-4" />
-                  <Input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search contacts & employees…"
-                    className="pl-8"
-                  />
-                </div>
-                <div className="mt-2 max-h-56 overflow-auto rounded border border-[var(--border)]">
+                <PickerSearch value={search} onChange={setSearch} placeholder="Search contacts & employees…" />
+                <PickerList>
                   {filtered.length === 0 ? (
                     <p className="text-muted-foreground p-3 text-sm">
                       {options && allOptions.length === 0
@@ -244,24 +237,29 @@ export function QuotePortalPanel({ quoteId }: { quoteId: string; defaultEmail?: 
                     </p>
                   ) : (
                     filtered.map((o) => (
-                      <div key={`${o.source}-${o.email}`} className="flex items-center gap-2 border-b border-[var(--border)] px-3 py-2 text-sm last:border-b-0">
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate font-medium">{o.name}</div>
-                          <div className="text-muted-foreground truncate text-xs">
+                      <PickerOptionRow
+                        key={`${o.source}-${o.email}`}
+                        title={o.name}
+                        detail={
+                          <>
                             {o.email}
                             {o.role ? ` · ${o.role}` : ""} · {sourceLabel(o.source)}
-                          </div>
-                        </div>
-                        <Button size="sm" variant="outline" onClick={() => addTo({ name: o.name, email: o.email, source: o.source })} disabled={inTo(o.email)}>
-                          To
-                        </Button>
-                        <Button size="sm" variant="outline" onClick={() => addCc({ name: o.name, email: o.email, source: o.source })} disabled={inCc(o.email)}>
-                          Cc
-                        </Button>
-                      </div>
+                          </>
+                        }
+                        actions={
+                          <>
+                            <Button size="sm" variant="outline" onClick={() => addTo({ name: o.name, email: o.email, source: o.source })} disabled={inTo(o.email)}>
+                              To
+                            </Button>
+                            <Button size="sm" variant="outline" onClick={() => addCc({ name: o.name, email: o.email, source: o.source })} disabled={inCc(o.email)}>
+                              Cc
+                            </Button>
+                          </>
+                        }
+                      />
                     ))
                   )}
-                </div>
+                </PickerList>
 
                 {/* Free-type */}
                 <div className="mt-2 flex flex-wrap items-end gap-2">
@@ -382,12 +380,9 @@ function RecipientRow({ label, people, onRemove, hint }: { label: string; people
             <span className="text-muted-foreground px-1 text-xs">None</span>
           ) : (
             people.map((r) => (
-              <span key={r.email} className="inline-flex items-center gap-1 rounded bg-[var(--muted)] px-2 py-0.5 text-xs">
+              <PickerChip key={r.email} onRemove={() => onRemove(r.email)} removeLabel={`Remove ${r.email}`}>
                 {r.name || r.email}
-                <button onClick={() => onRemove(r.email)} aria-label={`Remove ${r.email}`}>
-                  <X className="h-3 w-3" />
-                </button>
-              </span>
+              </PickerChip>
             ))
           )}
         </div>
