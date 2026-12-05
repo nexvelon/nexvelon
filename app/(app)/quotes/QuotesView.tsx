@@ -44,6 +44,7 @@ import {
   totalValue,
   weightedPipelineValue,
   QUOTE_STATUS_ORDER,
+  quoteMatchesSearch,
 } from "@/lib/quote-helpers";
 import type { Quote, QuoteStatus } from "@/lib/types";
 
@@ -130,13 +131,9 @@ export function QuotesView({
       if (q.total < min || q.total > max) return false;
       const t = parseISO(q.createdAt).getTime();
       if (t < from || t > to) return false;
-      if (search) {
-        const clientName = clientById.get(q.clientId)?.name.toLowerCase() ?? "";
-        if (
-          !q.number.toLowerCase().includes(search) &&
-          !clientName.includes(search)
-        )
-          return false;
+      // DATA-FIX-3 — number, any earlier number, or client name.
+      if (search && !quoteMatchesSearch(q, search, [clientById.get(q.clientId)?.name])) {
+        return false;
       }
       return true;
     });

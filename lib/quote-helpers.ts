@@ -440,6 +440,23 @@ export function round2(n: number): number {
 // allQuotes)) still work — JS ignores the extra argument, so call sites + the
 // useQuotesLoaded guard stay unchanged. The internal id (newId("q")) remains
 // the unique key; minute-precision number collisions are tolerated.
+/**
+ * DATA-FIX-3 — does a quote match a search term? Matches its number, any number
+ * it had before a renumber (so a number a client quotes back still finds it), and
+ * any extra text the caller passes (name, client name). Case-insensitive.
+ */
+export function quoteMatchesSearch(
+  q: Pick<Quote, "number" | "previousNumbers">,
+  term: string,
+  extra: (string | null | undefined)[] = []
+): boolean {
+  const t = term.trim().toLowerCase();
+  if (!t) return true;
+  return [q.number, ...(q.previousNumbers ?? []), ...extra].some((v) =>
+    (v ?? "").toLowerCase().includes(t)
+  );
+}
+
 export function nextQuoteNumber(): string {
   return businessQuoteNumber();
 }

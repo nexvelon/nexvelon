@@ -58,11 +58,12 @@ Each line is scoped to a single Claude Code paste.
   - Now there is an atomic SECURITY DEFINER counter and a business-wide taken check. The server
     owns the number after creation, and there is no "save with duplicate". PO numbers are UNIQUE.
   - Nothing was renumbered. Findings and the side-by-side: `docs/DATA_FIX_1_QUOTE_NUMBERS.md`.
-  - **Open (Jay):**
-    - choose which Q-260720 / Q-260722 quote gets a new number (recommended: `q-0gahmivm`, the
-      $0 Excelligent twin);
-    - then build the renumber with an old-number field that search covers, and add
-      `UNIQUE (number)` on quotes. **(M)**
+  - ~~Open (Jay): choose which duplicate to renumber; build the old-number field; add UNIQUE~~
+    **✅ closed by DATA-FIX-3 (2026-12-04, migration 0146):**
+    - `q-0gahmivm` Q-260720 → Q-260723 and `q-plpmneen` Q-260722 → Q-260724, both audited;
+    - `quotes.previous_numbers` is searchable;
+    - `UNIQUE (number)` is on quotes.
+    - Details: `docs/DATA_FIX_3_RENUMBER_AND_LOCK.md`.
   - **Follow-up:** move the work-order, RMA and inventory-count numbers (MAX+1 under row
     security) to counters. **(M)**
 
