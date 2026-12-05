@@ -314,9 +314,13 @@ Each line is scoped to a single Claude Code paste.
     - **Fixed now:** `hard_delete_client` / `hard_delete_site` were executable by every signed-in
       user (0150 revokes them; service role only). The /quotes page sent unredacted cost, margin
       and internal notes to the browser (now `redactQuotesForCaller`).
+    - **✅ 1a fixed (2026-12-05, migration 0151):** the module permission now gates before
+      scope in the database. Each module's records and child tables require `<module>:view`
+      on both the read and write rules. Clients, sites and contacts are not gated, on purpose.
+      - Live re-check: Warehouse with quotes denied at company-wide reads 0 of 11 quotes.
+      - Proof: `supabase/tests/perm_granular_1_module_gate_check.sql` (151 checks).
+      - Every live user's visible rows were unchanged.
     - **Next (needs Jay's go-ahead):**
-      - put the module permission into each module's database read rules (1a), so scope
-        can't bypass it;
       - make project money fields unreadable directly (1d), then build a project-financials
         switch;
       - then Steps 2–3 of the brief: split the bundled actions, and set up Warehouse and

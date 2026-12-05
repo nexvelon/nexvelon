@@ -116,6 +116,18 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — switching a module off now really hides it (PERM-GRANULAR-1, module gate)
+
+- When a role or one person has a module switched off (Quotes, Projects, Invoices &
+  Financials, Purchase Orders, Returns, Devices, Scheduling, Service Contracts), that
+  module's records can no longer be read or changed around the app either, even at
+  company-wide visibility. Before, the module only disappeared from the menu and pages.
+- Record visibility levels still decide *which* of a module's records someone sees; the
+  module switch now decides *whether* they see any.
+- Clients and sites are unchanged: other modules show them as context.
+- Nothing anyone sees today changes. (Vendor bills not tied to a project now need
+  Financials, as every other bill already did.)
+
 ### Security — two holes closed (PERM-GRANULAR-1, urgent part)
 
 - A Sales Rep (or anyone without "see margin" / "see internal notes" on quotes) no longer
