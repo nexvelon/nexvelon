@@ -59,6 +59,8 @@ export interface ContractConversionState {
     clientId: string;
     siteId: string | null;
     templateSlug: string;
+    /** SOLD-BY-1 — the quote's owner: the default "sold by" for the contract. */
+    ownerId: string | null;
   };
   acceptance: {
     id: string;
@@ -148,6 +150,7 @@ export async function getContractConversionState(
       clientId: row.client_id ?? quote.clientId,
       siteId: row.site_id ?? quote.siteId ?? null,
       templateSlug: quote.templateSlug ?? "integrated_solutions",
+      ownerId: quote.ownerId ?? null,
     },
     acceptance: acc
       ? {
@@ -184,10 +187,15 @@ export interface ConversionDecisions {
   activate: boolean;
   /** Raise a draft one-off invoice for the one-time component. */
   createOneTimeInvoice: boolean;
+  /** SOLD-BY-1 — who sold it. The dialog defaults it to the quote's owner (the rep who
+   *  sold the quote) and the operator can change it; omitted → the quote's owner. */
+  soldBy?: string | null;
 }
 
 export interface ConversionResult {
-  contract: DbServiceContract;
+  /** SOLD-BY-1 — the person converting may not be the seller, and then can't read the
+   *  new contract back; so this carries only what the caller needs. */
+  contract: Pick<DbServiceContract, "id" | "client_id" | "name">;
   oneTimeInvoiceId: string | null;
   /** Non-fatal follow-ups the operator must see (e.g. the one-off invoice failed). */
   warnings: string[];
@@ -243,9 +251,13 @@ export async function convertQuoteToContract(
   const lateFee = normalizeLateFeeTerms(rec.lateFee);
 
   const supabase = await db();
-  const { data: created, error } = await supabase
-    .from("service_contracts")
-    .insert({
+  const soldBy = decisions.soldBy || state.quote.ownerId || actor.id;
+  const lines = contractLinesFromSnapshot(rec);
+  // SOLD-BY-1 — contract + pricing lines in ONE database call (nx_create_service_contract):
+  // the person converting may not be the seller and then couldn't add the lines after.
+  // One call also means no half-made contract to clean up if the lines fail.
+  const { data: newId, error } = await supabase.rpc("nx_create_service_contract", {
+    p_contract: {
       opco: rec.opco,
       client_id: state.quote.clientId,
       site_id: state.quote.siteId,
@@ -261,8 +273,7 @@ export async function convertQuoteToContract(
       tax_rate: rec.taxRatePct,
       tax_exempt: false,
       notes: `Created from accepted quote ${state.quote.number}.`,
-      created_by: actor.id,
-      updated_by: actor.id,
+      sold_by: soldBy,
       // 2d — durable link + frozen evidence.
       source_quote_id: state.quote.id,
       source_send_id: acc.sendId,
@@ -279,28 +290,16 @@ export async function convertQuoteToContract(
       late_fee_monthly_pct: lateFee.monthlyPct ?? null,
       late_fee_flat_amount: lateFee.flatAmount ?? null,
       late_fee_grace_days: lateFee.graceDays ?? 0,
-    })
-    .select("*")
-    .single();
+    },
+    p_lines: lines.map((l, i) => ({ description: l.description, amount: l.amount, sort_order: i })),
+  });
   if (error) {
     if ((error as { code?: string }).code === "23505") {
       throw new ContractConversionError("This quote has already been converted to a service contract.");
     }
-    throw new Error(`convertQuoteToContract/insert: ${error.message}`);
+    throw new Error(`convertQuoteToContract/insert: ${(error as { message: string }).message}`);
   }
-  const contract = created as DbServiceContract;
-
-  const lines = contractLinesFromSnapshot(rec);
-  const { error: lErr } = await supabase.from("service_contract_lines").insert(
-    lines.map((l, i) => ({ contract_id: contract.id, description: l.description, amount: l.amount, sort_order: i }))
-  );
-  if (lErr) {
-    // A contract with no pricing lines would bill $0 AND block a retry (unique
-    // source_quote_id). It is seconds old with nothing hung off it — remove it so
-    // the operator can simply try again.
-    await supabase.from("service_contracts").delete().eq("id", contract.id);
-    throw new Error(`convertQuoteToContract/lines: ${lErr.message}`);
-  }
+  const contract = { id: String(newId), client_id: state.quote.clientId, name };
 
   const warnings: string[] = [];
 

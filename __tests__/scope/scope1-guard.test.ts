@@ -19,6 +19,7 @@ const LINK_COLS = [
 const ALLOWLIST: Record<string, string> = {
   site_assignments: "The assignment table itself; own rows or Admin (its own policy in 0141).",
   client_assignments: "SCOPE-4 client grant table; own rows or Admin, Admin-only writes (its own policies in 0147).",
+  service_contract_assignments: "SOLD-BY-1 contract share table; own rows or Admin, Admin-only writes (its own policies in 0148).",
   quote_audit_log: "Already Admin-only read (0038); writes are service-role.",
   inventory_stock:
     "Company stock, not site data (doc 2b). site_id only marks where a unit is allocated; the joined site name is hidden by the sites policy.",

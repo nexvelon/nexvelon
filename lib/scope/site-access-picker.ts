@@ -4,7 +4,7 @@
 // grant may write.
 
 /** The record an access grant is on. Sites (SCOPE-1) and clients (SCOPE-4) today. */
-export type AccessThing = "site" | "client";
+export type AccessThing = "site" | "client" | "contract";
 
 export type Entry = { kind: "user"; id: string } | { kind: "role"; id: string };
 

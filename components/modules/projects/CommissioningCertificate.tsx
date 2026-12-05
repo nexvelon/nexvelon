@@ -60,6 +60,8 @@ export interface CommissioningCertificateProps {
     expected_result: string | null;
     result: string;
     actual_note: string | null;
+    /** SOLD-BY-1 — "Name · date", "Not recorded", or null while pending. */
+    signed_off?: string | null;
   }[];
   summary: { pass: number; fail: number; na: number; total: number };
   opco: {
@@ -124,11 +126,13 @@ function createStyles(theme: QuoteTheme) {
       borderBottomWidth: 0.4,
       borderBottomColor: `${theme.accent}44`,
     },
-    cCat: { width: "18%", paddingRight: 4 },
-    cDesc: { width: "34%", paddingRight: 4 },
-    cExp: { width: "24%", paddingRight: 4 },
-    cRes: { width: "10%", paddingRight: 4 },
-    cNote: { width: "14%" },
+    cCat: { width: "14%", paddingRight: 4 },
+    cDesc: { width: "26%", paddingRight: 4 },
+    cExp: { width: "18%", paddingRight: 4 },
+    cRes: { width: "9%", paddingRight: 4 },
+    cNote: { width: "14%", paddingRight: 4 },
+    // SOLD-BY-1 — who signed each check off, and when.
+    cSign: { width: "19%" },
     cell: { fontFamily: "Inter", fontSize: 8, color: theme.ink },
     cellMuted: { fontFamily: "Inter", fontSize: 7.5, color: mutedFor(theme) },
     resPass: { fontFamily: "Inter", fontSize: 8, fontWeight: 500, color: theme.accent },
@@ -202,6 +206,7 @@ export function CommissioningCertificate({
           <Text style={[styles.th, styles.cExp]}>Expected</Text>
           <Text style={[styles.th, styles.cRes]}>Result</Text>
           <Text style={[styles.th, styles.cNote]}>Note</Text>
+          <Text style={[styles.th, styles.cSign]}>Signed off</Text>
         </View>
         {items.length === 0 ? (
           <View style={styles.row}>
@@ -217,6 +222,7 @@ export function CommissioningCertificate({
                 {RESULT_LABEL[it.result] ?? it.result}
               </Text>
               <Text style={[styles.cellMuted, styles.cNote]}>{it.actual_note || "—"}</Text>
+              <Text style={[styles.cellMuted, styles.cSign]}>{it.signed_off ?? "—"}</Text>
             </View>
           ))
         )}

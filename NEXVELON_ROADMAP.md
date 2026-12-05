@@ -237,8 +237,10 @@ Each line is scoped to a single Claude Code paste.
     - The permission-override and grant tables are now Admin-write only.
     - Design and Tables A/B: `docs/SCOPE2_OWNERSHIP.md`.
     - **Follow-ups:**
-      - commissioning items have no owner (stopped; follow their run?);
-      - service contracts have no "sold by" owner (creator only);
+      - ~~commissioning items have no owner~~ — **closed by SOLD-BY-1**: each check records who
+        signed it off and when (visibility unchanged: the site);
+      - ~~service contracts have no "sold by" owner~~ — **closed by SOLD-BY-1**: `sold_by` is the
+        owner;
       - quotes keep no separate creator (a reassigned quote loses who drafted it);
       - an own-only rep can't hand a quote to another rep (an Admin can).
   - **✅ SCOPE-3 (2026-12-04, migration 0145):**
@@ -266,6 +268,26 @@ Each line is scoped to a single Claude Code paste.
       - the SCOPE-3 automatic *site* grant to a creator writes no audit row (the client one does);
       - per-record grants for quotes and projects (`quote_assignments` / `project_assignments`
         on the same mechanism), if Jay wants them.
+  - **✅ SOLD-BY-1 (2026-12-05, migration 0148):**
+    - Service contracts gain `sold_by` and it is the owner. It is set at creation (defaults to
+      whoever enters it, editable; conversion defaults to the quote's owner), Admin-only to
+      change, and audited.
+    - Visibility is Admin, the seller, or an explicit share (`service_contract_assignments`).
+      Holding the site, `records:viewAll` and having created it grant nothing. This is
+      **deliberately tighter** than other records.
+    - Writes also need `financials:edit`. Contract and lines are created in one call
+      (`nx_create_service_contract`).
+    - Sharing uses the SCOPE-4 picker, now `RecordAccessSection` + `lib/scope/record-grants.ts`:
+      one mechanism in three places.
+    - Commissioning items gain `completed_by` / `completed_at`, stamped by the database from the
+      session and audited. Checks completed earlier show "Not recorded" and are never backfilled.
+    - Rows at migration: 0 contracts, 0 commissioning items, so nothing was backfilled.
+    - Design and proof: `docs/SOLD_BY_1_ATTRIBUTION.md`.
+    - **Follow-ups:**
+      - an Accountant who enters contracts for reps loses sight of them unless shared. If that
+        is too tight in practice, share the Accountant role on each contract, or decide a
+        role-wide rule;
+      - the seller's commission report (renewals, commission by `sold_by`) isn't built.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

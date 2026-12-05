@@ -116,6 +116,23 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Service contracts & commissioning — who sold it, and who signed it off (SOLD-BY-1)
+
+- **Every service contract now records who sold it.** "Sold by" is on the create form. It
+  starts as you but you can pick the rep who closed the deal. Converting a quote starts it as
+  the quote's owner.
+- **A contract belongs to the person who sold it.** Only Admins, the seller, and people it's
+  shared with can see it, not other reps or anyone else on the same site. If you enter a
+  contract for someone else, you won't see it afterwards; the form tells you before you save.
+- **Admins can share a contract** with specific people or roles from "Who can see this
+  contract" on the contract page, and remove them again. It works like "Who can see this
+  client".
+- **Only an Admin can change who sold a contract.** Every change shows in the contract's
+  history.
+- **Each commissioning check now records who completed it and when**, captured when the result
+  is set. It shows under the check and in a new "Signed off" column on the commissioning
+  certificate. Checks completed before this change say "Not recorded".
+
 ### Clients — a client belongs to the company, not to whoever added it (SCOPE-4)
 
 - **Admins now choose who can see each client** in a new "Who can see this client" panel on the

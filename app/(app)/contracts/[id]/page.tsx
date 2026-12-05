@@ -10,6 +10,8 @@ import { listLateFeesForContract, listCreditsForContract } from "@/lib/api/contr
 import { getClients, listSites } from "@/lib/api/clients";
 import { ContractDetail } from "@/components/modules/contracts/ContractDetail";
 import { Card } from "@/components/ui/card";
+import { createClient } from "@/lib/supabase/server";
+import { ContractAccessSection } from "@/components/scope/ContractAccessSection";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +41,11 @@ export default async function ContractDetailPage({
     return (
       <div className="bg-card mx-auto max-w-md rounded-lg border border-[var(--border)] p-8 text-center shadow-sm">
         <h1 className="text-brand-navy font-serif text-2xl">Contract not found</h1>
+        {/* SOLD-BY-1 — a contract is visible only to Admins, the person who sold it, and
+            anyone it's shared with, so "not found" also covers "not yours". */}
+        <p className="text-muted-foreground mt-2 text-sm">
+          It may not exist, or it belongs to someone else and hasn&rsquo;t been shared with you.
+        </p>
         <Link href="/contracts" className="text-brand-gold mt-4 inline-block text-sm hover:underline">
           ← Back to Service Contracts
         </Link>
@@ -63,14 +70,33 @@ export default async function ContractDetailPage({
   }));
   const siteOptions = sites.map((s) => ({ id: s.id, name: s.name, clientId: s.client_id }));
 
+  // SOLD-BY-1 — the seller's name for the "Sold by" fact.
+  let soldByLabel: string | null = null;
+  if (detail.contract.sold_by) {
+    const supabase = await createClient();
+    const { data: p } = await supabase
+      .from("profiles")
+      .select("display_name, first_name, last_name, email")
+      .eq("id", detail.contract.sold_by)
+      .maybeSingle();
+    soldByLabel = p
+      ? p.display_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email || "Unnamed user"
+      : "A user who no longer exists";
+  }
+
   return (
-    <ContractDetail
-      detail={detail}
-      canManage={canManage}
-      clientOptions={clientOptions}
-      siteOptions={siteOptions}
-      lateFees={lateFees}
-      credits={credits}
-    />
+    <div className="space-y-5">
+      <ContractDetail
+        detail={detail}
+        canManage={canManage}
+        clientOptions={clientOptions}
+        siteOptions={siteOptions}
+        lateFees={lateFees}
+        credits={credits}
+        soldByLabel={soldByLabel}
+      />
+      {/* SOLD-BY-1 — Admin-only: who can see this contract. */}
+      {me?.role === "Admin" && me.status === "Active" && <ContractAccessSection contractId={detail.contract.id} />}
+    </div>
   );
 }
