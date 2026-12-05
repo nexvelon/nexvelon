@@ -106,3 +106,18 @@ export function redactQuote(
     ...(gates.quoteInternal ? {} : { internalNotes: undefined }),
   };
 }
+
+/**
+ * PERM-GRANULAR-1 (U2) — the page-level counterpart of listQuotesAction's
+ * redaction. Every server component that hands FULL quotes (listQuotes /
+ * getQuoteById) to a client component must pass them through this, or each line's
+ * cost, margin, lot cost and internal notes reach the browser for callers without
+ * quotes:viewMargin / quotes:viewInternal. (listQuotesFor{Client,Site} return the
+ * trimmed QuoteListItem and need nothing.) Guarded by
+ * __tests__/security/perm-granular-1-urgent.test.ts.
+ * Fail-closed: resolveFieldGates() redacts on any error.
+ */
+export async function redactQuotesForCaller(quotes: Quote[]): Promise<Quote[]> {
+  const gates = await resolveFieldGates();
+  return quotes.map((q) => redactQuote(q, gates));
+}

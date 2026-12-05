@@ -6,6 +6,7 @@
 
 import { QuotesView } from "./QuotesView";
 import { listQuotes } from "@/lib/api/quotes";
+import { redactQuotesForCaller } from "@/lib/permissions/field-redaction";
 import { getClients, listSites } from "@/lib/api/clients";
 import { listVisibleProfilesAdmin } from "@/lib/api/users";
 import { listProjects } from "@/lib/api/projects";
@@ -27,8 +28,10 @@ function profileName(p: DbProfile): string {
 }
 
 export default async function QuotesPage() {
+  // PERM-GRANULAR-1 (U2) — redact cost / margin / internal notes before they
+  // reach the client component (was sent raw).
   const [quotes, dbClients, dbSites, dbProfiles, dbProjects] = await Promise.all([
-    listQuotes(),
+    listQuotes().then(redactQuotesForCaller),
     getClients(),
     listSites(),
     listVisibleProfilesAdmin(),

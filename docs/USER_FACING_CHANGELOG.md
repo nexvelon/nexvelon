@@ -116,6 +116,15 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — two holes closed (PERM-GRANULAR-1, urgent part)
+
+- A Sales Rep (or anyone without "see margin" / "see internal notes" on quotes) no longer
+  receives quote line costs, margins or internal notes behind the Quotes list. They were
+  hidden on screen but sent to the browser; now they are not sent at all. Nothing on screen
+  changes.
+- Permanently deleting a client or site can no longer be done by going around the app. It
+  still works exactly as before for Admins from the client and site pages.
+
 ### Users & Permissions — company-wide visibility for back-office roles (SCOPE-5)
 
 - **A new "Record visibility" panel** sits at the top of Role baselines and of each person's

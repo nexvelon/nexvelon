@@ -303,6 +303,31 @@ Each line is scoped to a single Claude Code paste.
       - company-wide also opens row-level *writes* where the role's permissions allow them (e.g.
         an Accountant with `financials:edit` can edit any invoice), exactly as "all on my sites"
         did on their sites.
+  - **⛔ PERM-GRANULAR-1 (2026-12-05) — STOPPED at Step 1; urgent holes fixed (migration 0150):**
+    - The full permission-surface map is in `docs/PERM_GRANULAR_1_MAP.md`: every resource's
+      actions, bundled pairs, missing actions (Jay's menu), per-user / per-record / per-field and
+      scope; 42 of 200 grantable cells are enforced today.
+    - **Stopped because 1a failed:** the database's read rules check scope only, never the module
+      permission. Proven live (rolled back): a Warehouse user with `quotes:view` denied, at
+      company-wide, read 11 of 11 quotes directly. Warehouse / Accountant to company-wide and the
+      bundled-action splits wait on that.
+    - **Fixed now:** `hard_delete_client` / `hard_delete_site` were executable by every signed-in
+      user (0150 revokes them; service role only). The /quotes page sent unredacted cost, margin
+      and internal notes to the browser (now `redactQuotesForCaller`).
+    - **Next (needs Jay's go-ahead):**
+      - put the module permission into each module's database read rules (1a), so scope
+        can't bypass it;
+      - make project money fields unreadable directly (1d), then build a project-financials
+        switch;
+      - then Steps 2–3 of the brief: split the bundled actions, and set up Warehouse and
+        Accountant.
+    - **Also found (not fixed):**
+      - ~25 tables let any signed-in user write (`USING (true)`), including every settings
+        table, `bill_payments`, `purchase_order_lines` and saved reports;
+      - most other write rules check visibility, never the permission;
+      - `permission_audit` and `activity_log` accept forged inserts;
+      - the dashboard's contract-value tile reads a column that doesn't exist;
+      - `contacts` has no delete rule.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;
