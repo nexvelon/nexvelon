@@ -116,6 +116,27 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Users & Permissions — company-wide visibility for back-office roles (SCOPE-5)
+
+- **A new "Record visibility" panel** sits at the top of Role baselines and of each person's
+  permissions. It replaces the bare `records` row of the grid and says, in words, what each
+  choice shows.
+- **Three levels:** *Own only* (the default), *All on their sites*, and the new
+  **Company-wide**. Company-wide shows every client, site, quote, project, invoice, payment and
+  purchase order with no sites assigned, for Accountants, Warehouse and dispatch work.
+- **"See all service contracts" is a separate switch.** Company-wide does not include service
+  contracts; turn the switch on as well for someone who bills recurring revenue. Without it, a
+  contract is still seen only by Admins, its seller and the people it's shared with.
+- **Both can be set for a whole role or for one person.** A person can be set above or below
+  their role, or left on "Same as role". A reason is asked for each per-person change, and
+  every change is listed in the permission history.
+- **Nobody's visibility changed.** Every role is still at the level it had; Admins choose who
+  gets Company-wide and the contract switch.
+- **People at Company-wide see a line saying so** at the top of the app, including whether
+  service contracts are in it.
+- **"Who can see this contract" now lists the people who see every contract** through the
+  switch, so they don't need a share.
+
 ### Service contracts & commissioning — who sold it, and who signed it off (SOLD-BY-1)
 
 - **Every service contract now records who sold it.** "Sold by" is on the create form. It
