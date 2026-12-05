@@ -46,6 +46,16 @@ describe("createClient", () => {
     const ins = h.calls.find((c) => c[0] === "insert") as unknown[];
     expect((ins[2] as { client_code: string }).client_code).toBe("C-IS-2026-0005");
   });
+
+  it("SCOPE-4: inserts without returning, then reads the client back by its id", async () => {
+    await createClient({ name: "Rep Co", created_by: "rep-1" } as never);
+    const ins = h.calls.find((c) => c[0] === "insert" && c[1] === "clients") as unknown[];
+    const row = ins[2] as { id: string; created_by: string };
+    expect(row.id).toMatch(/^[0-9a-f-]{36}$/);
+    const after = h.calls.slice(h.calls.indexOf(ins));
+    expect(after[1]).toEqual(["select", "clients", "*"]);
+    expect(after[2]).toEqual(["eq", "clients", "id", row.id]);
+  });
 });
 
 describe("createSite", () => {

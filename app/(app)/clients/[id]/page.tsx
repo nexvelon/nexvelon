@@ -8,6 +8,8 @@ import { getClientById } from "@/lib/api/clients";
 import { listQuotesForClient } from "@/lib/api/quotes";
 import type { DbClientWithCounts } from "@/lib/types/database";
 import { ClientDetailView } from "./ClientDetailView";
+import { getCurrentProfile } from "@/lib/auth/profile";
+import { ClientAccessSection } from "@/components/scope/ClientAccessSection";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +48,7 @@ export default async function ClientDetailPage({
 
   // BUGFIX (quotes) A4 — this client's quotes + a site_id → name map for the
   // Quotes tab's Site column (a client spans many sites).
-  const quotes = await listQuotesForClient(id);
+  const [quotes, me] = await Promise.all([listQuotesForClient(id), getCurrentProfile()]);
   const siteNameById: Record<string, string> = {};
   for (const s of sites) siteNameById[s.id] = s.name;
 
@@ -60,12 +62,16 @@ export default async function ClientDetailPage({
   };
 
   return (
-    <ClientDetailView
-      client={clientWithCounts}
-      sites={sites}
-      contacts={contacts}
-      quotes={quotes}
-      siteNameById={siteNameById}
-    />
+    <div className="space-y-5">
+      <ClientDetailView
+        client={clientWithCounts}
+        sites={sites}
+        contacts={contacts}
+        quotes={quotes}
+        siteNameById={siteNameById}
+      />
+      {/* SCOPE-4 — Admin-only: who can see this client. */}
+      {me?.role === "Admin" && me.status === "Active" && <ClientAccessSection clientId={client.id} />}
+    </div>
   );
 }

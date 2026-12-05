@@ -116,6 +116,18 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Clients — a client belongs to the company, not to whoever added it (SCOPE-4)
+
+- **Admins now choose who can see each client** in a new "Who can see this client" panel on the
+  client page. It works like "Who can see this site": pick several people and roles, see chips,
+  and remove anyone's access with one click. Every grant and removal is in the client's history.
+- **Adding a client still gives you access straight away**, through a grant an Admin can remove
+  like any other. Removing it takes the client away, even from the person who added it.
+- **Who added a client is still shown**, as a record. It no longer gives that person access.
+- **The panel says when a removal won't hide the client.** Someone who still holds one of the
+  client's sites keeps seeing it, and their row says so, e.g. "also sees this client through 2
+  assigned sites". People who see the client only through its sites are listed under the panel.
+
 ### Quotes — no two quotes share a number, and an old number still finds its quote (DATA-FIX-3)
 
 - **The two empty duplicate quotes were renumbered:** the blank Excelligent Care quote is now

@@ -3,6 +3,9 @@
 // model is unchanged: this only decides what the picker offers and what a batch
 // grant may write.
 
+/** The record an access grant is on. Sites (SCOPE-1) and clients (SCOPE-4) today. */
+export type AccessThing = "site" | "client";
+
 export type Entry = { kind: "user"; id: string } | { kind: "role"; id: string };
 
 export interface PickerUser {
@@ -100,7 +103,10 @@ export function validateBatch(args: {
   granted: GrantedRow[];
   validRoles: readonly string[];
   activeUserIds: ReadonlySet<string>;
+  /** What is being granted, for the messages. SCOPE-4 reuses this for clients. */
+  thing?: AccessThing;
 }): { ok: true; rows: { user_id: string | null; role: string | null }[] } | { ok: false; error: string } {
+  const thing = args.thing ?? "site";
   if (args.entries.length === 0) return { ok: false, error: "Choose at least one person or role." };
   const seen = new Set<string>();
   const rows: { user_id: string | null; role: string | null }[] = [];
@@ -109,10 +115,10 @@ export function validateBatch(args: {
     if (seen.has(k)) continue; // the same pick twice is one grant
     seen.add(k);
     if (e.kind === "role") {
-      if (e.id === "Admin") return { ok: false, error: "Admins already see every site; choose another role." };
+      if (e.id === "Admin") return { ok: false, error: `Admins already see every ${thing}; choose another role.` };
       if (!args.validRoles.includes(e.id)) return { ok: false, error: "One of the chosen roles doesn't exist. Nothing was granted." };
       if (args.granted.some((g) => g.role === e.id)) {
-        return { ok: false, error: "One of the chosen roles can already see this site. Nothing was granted." };
+        return { ok: false, error: `One of the chosen roles can already see this ${thing}. Nothing was granted.` };
       }
       rows.push({ user_id: null, role: e.id });
     } else {
@@ -120,7 +126,7 @@ export function validateBatch(args: {
         return { ok: false, error: "One of the chosen people isn't an active user. Nothing was granted." };
       }
       if (args.granted.some((g) => g.userId === e.id)) {
-        return { ok: false, error: "One of the chosen people can already see this site. Nothing was granted." };
+        return { ok: false, error: `One of the chosen people can already see this ${thing}. Nothing was granted.` };
       }
       rows.push({ user_id: e.id, role: null });
     }
