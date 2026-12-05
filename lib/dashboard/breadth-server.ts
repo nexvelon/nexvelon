@@ -13,6 +13,7 @@ export const getDashboardBreadth = cache(async (): Promise<DashboardBreadth | nu
     status: auth.profile.status,
     // SCOPE-2 — the same records level every list uses (records:viewAll), so the
     // dashboard and the lists can't disagree about whose records count.
-    canViewAll: auth.can("records", "viewAll"),
+    // SCOPE-5 — company-wide is broader still, so it counts too.
+    canViewAll: auth.can("records", "viewAll") || auth.can("records", "viewCompany"),
   });
 });

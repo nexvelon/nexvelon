@@ -36,6 +36,10 @@ import {
 import type { PermissionOverride, PermissionAuditRow } from "@/lib/api/permission-overrides";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { RecordVisibilityControl } from "@/components/modules/users/RecordVisibilityControl";
+
+// SCOPE-5 — `records` is a visibility level, set in Record visibility above the grid.
+const GRID_RESOURCES = ALL_RESOURCES.filter((r) => r !== "records");
 
 const NEXT_STATE: Record<CellState, CellState> = {
   default: "granted",
@@ -143,6 +147,8 @@ export function UserPermissionsSheet({
               <span className="inline-flex items-center gap-1"><Minus className="h-3.5 w-3.5" /> Not granted</span>
             </div>
 
+            {userId && <RecordVisibilityControl target={{ kind: "user", userId, onChanged: () => void load() }} />}
+
             {/* Effective grid — resource rows × action columns */}
             <div className="overflow-x-auto rounded-md border" style={{ borderColor: "var(--brand-border)" }}>
               <Table>
@@ -155,7 +161,7 @@ export function UserPermissionsSheet({
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {ALL_RESOURCES.map((resource) => (
+                  {GRID_RESOURCES.map((resource) => (
                     <TableRow key={resource}>
                       <TableCell className="text-xs font-medium">{resource}</TableCell>
                       {ALL_ACTIONS.map((action) => {

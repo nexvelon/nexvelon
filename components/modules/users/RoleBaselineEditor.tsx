@@ -29,8 +29,12 @@ import {
   getRoleMatrixAction, setRoleBaselineAction,
 } from "@/app/(app)/users/role-permission-actions";
 import { useAuth } from "@/components/auth/AuthProvider";
+import { RecordVisibilityControl } from "@/components/modules/users/RecordVisibilityControl";
 import type { Role } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+// SCOPE-5 — `records` is a visibility level, set in Record visibility above the grid.
+const GRID_RESOURCES = ALL_RESOURCES.filter((r) => r !== "records");
 
 export function RoleBaselineEditor({
   role: controlledRole,
@@ -119,6 +123,9 @@ export function RoleBaselineEditor({
         </p>
       </div>
 
+      {/* SCOPE-5 — the records level + contract switch, in words (not grid cells). */}
+      {isAdmin && <RecordVisibilityControl target={{ kind: "role", role, editable: isAdmin }} />}
+
       <Card className="bg-card overflow-hidden p-0 shadow-sm">
         {loading ? (
           <p className="text-muted-foreground flex items-center gap-2 p-6 text-sm"><Loader2 className="h-4 w-4 animate-spin" /> Loading…</p>
@@ -134,7 +141,7 @@ export function RoleBaselineEditor({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {ALL_RESOURCES.map((resource) => (
+                {GRID_RESOURCES.map((resource) => (
                   <TableRow key={resource}>
                     <TableCell className="text-xs font-medium">{resource}</TableCell>
                     {ALL_ACTIONS.map((action) => {

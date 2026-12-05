@@ -83,6 +83,7 @@ vi.mock("@/lib/supabase/server", () => ({
       q.neq = (col: string, v: unknown) => { rows = rows.filter((r) => r[col] !== v); return q; };
       q.eq = (col: string, v: unknown) => { rows = rows.filter((r) => r[col] === v); return q; };
       q.in = (col: string, vs: unknown[]) => { rows = rows.filter((r) => vs.includes(r[col])); return q; };
+      q.is = (col: string, v: unknown) => { rows = rows.filter((r) => (r[col] ?? null) === v); return q; };
       q.maybeSingle = async () => ({ data: rows[0] ?? null, error: null });
       q.then = (res: (v: unknown) => unknown) => res({ data: rows, error: null });
       q.insert = async (r: unknown) => { h.inserted.push([table, r]); return { error: null }; };
@@ -230,6 +231,24 @@ describe("'Who can see this contract' — Admin only, audited, same mechanism as
     if (!res.ok) throw new Error(res.error);
     expect(res.data.soldBy).toEqual({ id: "rep-1", label: "Riya" });
     expect(res.data.rows.map((r) => r.label)).toEqual(["Sam"]);
+    expect(res.data.throughSitesOnly).toEqual([]);
+  });
+
+  it("SCOPE-5: people with 'See all service contracts' are listed as seeing it another way (deny beats role)", async () => {
+    h.admin = true;
+    h.tables.role_permission_matrix = [{ role: "Accountant", resource: "records", action: "viewAllContracts" }];
+    h.tables.user_permission_overrides = [
+      { user_id: "rep-2", resource: "records", action: "viewAllContracts", state: "granted", revoked_at: null },
+      { user_id: "acc-1", resource: "records", action: "viewAllContracts", state: "denied", revoked_at: null },
+    ];
+    let res = await listContractAccessAction("k-1");
+    if (!res.ok) throw new Error(res.error);
+    expect(res.data.throughSitesOnly.map((p) => p.label)).toEqual(["Sam"]);
+    expect(res.data.rows[0].siteNote).toMatch(/sees every contract/);
+    h.tables.user_permission_overrides = [];
+    res = await listContractAccessAction("k-1");
+    if (!res.ok) throw new Error(res.error);
+    expect(res.data.throughSitesOnly.map((p) => p.label).sort()).toEqual(["Ana"]);
   });
 
   it("one picker, three places: clients and contracts both render RecordAccessSection, built on the site picker's parts", () => {

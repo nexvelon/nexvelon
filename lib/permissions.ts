@@ -22,7 +22,9 @@ export type Resource =
   | "activity"
   // SCOPE-2 — not a module: the records level. records:viewAll = "all on my sites";
   // without it a non-Admin sees only records they own or created (own only).
-  // Only Admin holds it by default; Jay grants it per role or per person.
+  // SCOPE-5 — records:viewCompany = company-wide (no site needed), and
+  // records:viewAllContracts = every service contract (separate from the level).
+  // Only Admin holds any of it by default; Jay grants it per role or per person.
   | "records"
   // SCOPE-3 — not a module (sites are browsed under Clients): sites:create = may add
   // a site, separately from clients:create. The creator is given the site they add.
@@ -39,7 +41,13 @@ export type Action =
   | "viewInternal"
   | "viewCost"
   | "viewAll"
-  | "manage";
+  | "manage"
+  // SCOPE-5 — `records` only, and never a grid column (not in ALL_ACTIONS): the
+  // company-wide level and the separate "see all service contracts" switch. Set
+  // from the Record visibility control (lib/scope/record-level.ts). Admin is
+  // "everything" by role, so full() doesn't hold them and no matrix row exists.
+  | "viewCompany"
+  | "viewAllContracts";
 
 export interface Permission {
   resource: Resource;

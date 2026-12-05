@@ -284,10 +284,25 @@ Each line is scoped to a single Claude Code paste.
     - Rows at migration: 0 contracts, 0 commissioning items, so nothing was backfilled.
     - Design and proof: `docs/SOLD_BY_1_ATTRIBUTION.md`.
     - **Follow-ups:**
-      - an Accountant who enters contracts for reps loses sight of them unless shared. If that
-        is too tight in practice, share the Accountant role on each contract, or decide a
-        role-wide rule;
       - the seller's commission report (renewals, commission by `sold_by`) isn't built.
+  - **✅ SCOPE-5 (2026-12-05, migration 0149):**
+    - A third records level, **company-wide** (`records:viewCompany`): every record with no site
+      requirement. It is resolved in the same place as SCOPE-2's level (`nx_record_level()`), and
+      every site-bounded check now opens to it as it does to Admin.
+    - A separate switch, **see all service contracts** (`records:viewAllContracts`), is the only
+      thing besides Admin, the seller and a share that reveals a contract. Company-wide does not.
+    - Both are settable per role and per person from a plain-words "Record visibility" panel, and
+      every change is audited through the existing permission editors.
+    - **No role's level was changed**, and no matrix row was written. Every non-Admin is still own
+      only, and nobody holds either new cell.
+    - Proof: `supabase/tests/scope5_company_wide_check.sql` (72/72). Design and before/after:
+      `docs/SCOPE5_COMPANY_WIDE.md`.
+    - **Follow-ups:**
+      - "All on my sites" still shows records that have no site at all (POs with no site or
+        project, and every RMA), as SCOPE-2 decided. Revisit if that's unwanted;
+      - company-wide also opens row-level *writes* where the role's permissions allow them (e.g.
+        an Accountant with `financials:edit` can edit any invoice), exactly as "all on my sites"
+        did on their sites.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;

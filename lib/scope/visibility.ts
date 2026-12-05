@@ -13,14 +13,20 @@
 // or created (migration 0143). The level is records:viewAll — the same cell the
 // database reads in nx_sees_all_on_sites(), resolved here with the same matrix +
 // overrides, so the line on screen and the rows returned agree.
+//
+// SCOPE-5 — a third level, company-wide (records:viewCompany): every record with no
+// site requirement. Read with levelFrom(), the same rule as nx_record_level().
 
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { getCurrentAuth } from "@/lib/permissions/resolve";
+import { CONTRACTS_CELL, companyBannerText, levelFrom } from "@/lib/scope/record-level";
 
 export type MyScope =
   | { kind: "all" }
+  /** SCOPE-5 — company-wide: every record, no site needed (contracts only with the switch). */
+  | { kind: "company"; seesAllContracts: boolean }
   /** ownOnly — SCOPE-2: only records they own or created are shown (the default). */
   | { kind: "sites"; siteIds: string[]; ownOnly: boolean }
   /** The scope couldn't be read (signed out, or the resolver failed). Say nothing rather than guess. */
@@ -31,14 +37,17 @@ export const getMyScope = cache(async (): Promise<MyScope> => {
   if (!me) return { kind: "unknown" };
   if (me.role === "Admin" && me.status === "Active") return { kind: "all" };
   try {
+    const auth = await getCurrentAuth();
+    // SCOPE-5 — the same level the database resolves (nx_record_level), from the same cells.
+    const level = levelFrom((a) => auth.can("records", a));
+    if (level === "company") return { kind: "company", seesAllContracts: auth.can("records", CONTRACTS_CELL) };
     const supabase = await createClient();
     const { data, error } = await supabase.rpc("nx_visible_site_ids");
     if (error) return { kind: "unknown" };
     const ids = ((data ?? []) as unknown[]).map((r) =>
       typeof r === "string" ? r : String((r as Record<string, unknown>).nx_visible_site_ids ?? "")
     );
-    const auth = await getCurrentAuth();
-    return { kind: "sites", siteIds: ids.filter(Boolean), ownOnly: !auth.can("records", "viewAll") };
+    return { kind: "sites", siteIds: ids.filter(Boolean), ownOnly: level === "own" };
   } catch {
     return { kind: "unknown" };
   }
@@ -52,6 +61,7 @@ export const SCOPE_EMPTY_TEXT =
 
 /** The line shown above the app for a scoped user; null for Admin / unknown. */
 export function scopeBannerText(scope: MyScope): string | null {
+  if (scope.kind === "company") return companyBannerText(scope.seesAllContracts);
   if (scope.kind !== "sites") return null;
   const n = scope.siteIds.length;
   if (n === 0) return SCOPE_EMPTY_TEXT;

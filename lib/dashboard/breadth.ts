@@ -3,7 +3,8 @@
 //
 //   "company" — figures over every record they can see. Active Admins always.
 //               Anyone else only at the "all on my sites" records level
-//               (records:viewAll, SCOPE-2), which Jay sets per role (Users &
+//               (records:viewAll, SCOPE-2) or company-wide (records:viewCompany,
+//               SCOPE-5), which Jay sets per role (Users &
 //               Permissions → Role Baselines) or per person (a user override).
 //   "own"     — the default for every non-Admin: only records they own, inside
 //               the sites they hold (SCOPE-1). See lib/api/dashboard.ts "Owner".
