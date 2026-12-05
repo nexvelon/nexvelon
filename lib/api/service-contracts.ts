@@ -266,6 +266,8 @@ export interface ServiceContractInput {
   taxExempt?: boolean;
   notes?: string | null;
   lines: { description: string; amount: number }[];
+  /** SOLD-BY-1 — who sold it (the owner). Required on create; changing it later is Admin-only. */
+  soldBy?: string | null;
   /** RECUR-2 — days after issue the invoice is due; null = no due date (never overdue). */
   paymentTermsDays?: number | null;
   /** RECUR-2 — opt-in late-fee terms (default none). */
@@ -308,39 +310,45 @@ function computeNextBillingDate(c: {
   );
 }
 
+/**
+ * SOLD-BY-1 — create a contract and its lines in ONE database call
+ * (nx_create_service_contract, 0148). Whoever enters a contract sold by someone
+ * else can't see it afterwards, so a second request to add its lines would be
+ * refused; the function does both, checking permission, client/site visibility and
+ * that the seller is an active user. Returns the new id, and the row when the
+ * caller can still see it (the seller, a share, or an Admin).
+ */
 export async function createServiceContract(
-  input: ServiceContractInput,
-  actorId: string | null
-): Promise<DbServiceContract> {
+  input: ServiceContractInput
+): Promise<{ id: string; contract: DbServiceContract | null }> {
   const supabase = await db();
-  const { data, error } = await supabase
-    .from("service_contracts")
-    .insert({
-      opco: input.opco,
-      client_id: input.clientId,
-      site_id: input.siteId ?? null,
-      name: input.name,
-      status: "draft",
-      cadence: input.cadence,
-      custom_interval_days: input.cadence === "custom" ? input.customIntervalDays ?? null : null,
-      billing_timing: input.billingTiming,
-      billing_mode: input.billingMode,
-      start_date: input.startDate,
-      end_date: input.endDate ?? null,
-      next_billing_date: null,
-      tax_rate: input.taxRate ?? 13,
-      tax_exempt: input.taxExempt ?? false,
-      notes: input.notes ?? null,
-      ...termsColumns(input),
-      created_by: actorId,
-      updated_by: actorId,
-    })
-    .select("*")
-    .single();
+  const payload = {
+    opco: input.opco,
+    client_id: input.clientId,
+    site_id: input.siteId ?? null,
+    name: input.name,
+    status: "draft",
+    cadence: input.cadence,
+    custom_interval_days: input.cadence === "custom" ? input.customIntervalDays ?? null : null,
+    billing_timing: input.billingTiming,
+    billing_mode: input.billingMode,
+    start_date: input.startDate,
+    end_date: input.endDate ?? null,
+    next_billing_date: null,
+    tax_rate: input.taxRate ?? 13,
+    tax_exempt: input.taxExempt ?? false,
+    notes: input.notes ?? null,
+    ...termsColumns(input),
+    sold_by: input.soldBy ?? null,
+  };
+  const lines = input.lines.map((l, i) => ({ description: l.description, amount: round2(l.amount), sort_order: i }));
+  const { data: id, error } = await supabase.rpc("nx_create_service_contract", {
+    p_contract: payload,
+    p_lines: lines,
+  });
   if (error) throw new Error(`createServiceContract: ${error.message}`);
-  const contract = data as DbServiceContract;
-  await replaceLines(supabase, contract.id, input.lines);
-  return contract;
+  const { data: row } = await supabase.from("service_contracts").select("*").eq("id", String(id)).maybeSingle();
+  return { id: String(id), contract: (row as DbServiceContract | null) ?? null };
 }
 
 async function replaceLines(
@@ -389,6 +397,9 @@ export async function updateServiceContract(
     ...termsColumns(input),
     updated_by: actorId,
   };
+  // SOLD-BY-1 — only sent when the caller is changing it (the action allows that for an
+  // Admin only, and the database refuses anyone else).
+  if (input.soldBy !== undefined) patch.sold_by = input.soldBy;
   patch.next_billing_date = computeNextBillingDate({
     status,
     start_date: input.startDate,

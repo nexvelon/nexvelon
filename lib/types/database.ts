@@ -1855,6 +1855,10 @@ export interface DbCommissioningItem {
   actual_note: string | null;
   deficiency_id: string | null;
   sort_order: number;
+  /** SOLD-BY-1 (0148) — who set the current result, stamped by the database. NULL on a
+   *  completed item = signed off before this was recorded ("not recorded"). */
+  completed_by?: string | null;
+  completed_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -2641,6 +2645,8 @@ export interface DbServiceContract {
   tax_exempt: boolean;
   notes: string | null;
   created_by: string | null;
+  /** SOLD-BY-1 (0148) — who sold it; the owner for visibility. Admin-only to change. */
+  sold_by: string | null;
   updated_by: string | null;
   created_at: string;
   updated_at: string;

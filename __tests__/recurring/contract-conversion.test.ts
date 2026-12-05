@@ -27,6 +27,15 @@ vi.mock("@/lib/supabase/server", async () => {
     createClient: async () =>
       mk((ctx) => {
         if (ctx.op !== "select") h.writes.push({ ...ctx, filters: [...ctx.filters] });
+        // SOLD-BY-1 — contract + lines are created by one database function call.
+        if (ctx.table === "rpc:nx_create_service_contract") {
+          const args = (ctx.filters[0]?.args?.[0] ?? {}) as { p_contract: unknown; p_lines: unknown };
+          h.writes.push({ table: "service_contracts", op: "insert", payload: args.p_contract, terminal: "await", filters: [] } as ChainCtx);
+          h.writes.push({ table: "service_contract_lines", op: "insert", payload: args.p_lines, terminal: "await", filters: [] } as ChainCtx);
+          if (h.insertError) return { data: null, error: h.insertError };
+          if (h.linesError) return { data: null, error: h.linesError };
+          return { data: "con-1", error: null };
+        }
         if (ctx.table === "quotes") {
           if (ctx.op === "update") return { data: null, error: null };
           return { data: h.quote, error: null };
@@ -285,10 +294,21 @@ describe("conversion — gates", () => {
     expect(contractInsert()).toBeUndefined();
   });
 
-  it("removes a half-made contract if its pricing lines fail, so a retry works", async () => {
+  it("contract and lines are one database call: a failure leaves nothing half-made to clean up", async () => {
     h.linesError = { message: "boom" };
-    await expect(convertQuoteToContract("q1", DECISIONS, ACTOR, PERMS)).rejects.toThrow(/lines/);
-    expect(h.writes.some((w) => w.table === "service_contracts" && w.op === "delete")).toBe(true);
+    await expect(convertQuoteToContract("q1", DECISIONS, ACTOR, PERMS)).rejects.toThrow(/boom/);
+    expect(h.writes.some((w) => w.table === "service_contracts" && w.op === "delete")).toBe(false);
+  });
+
+  it("SOLD-BY-1: 'sold by' defaults to the quote's owner, not to whoever converts it", async () => {
+    await convertQuoteToContract("q1", DECISIONS, ACTOR, PERMS);
+    expect(contractInsert().sold_by).toBe("u1"); // the quote's owner
+    expect(contractInsert().sold_by).not.toBe(ACTOR.id);
+  });
+
+  it("SOLD-BY-1: the operator's choice of seller is honoured", async () => {
+    await convertQuoteToContract("q1", { ...DECISIONS, soldBy: "u-rep-2" }, ACTOR, PERMS);
+    expect(contractInsert().sold_by).toBe("u-rep-2");
   });
 
   it("the state explains every blocker without hiding the action", async () => {

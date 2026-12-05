@@ -30,6 +30,7 @@ import {
 import { describeLateFeeTerms } from "@/lib/recurring/late-fees";
 import {
   convertQuoteToContractAction,
+  listSellerOptionsAction,
   getQuoteContractConversionAction,
 } from "@/app/(app)/contracts/actions";
 import type { ContractConversionState } from "@/lib/api/contract-conversion";
@@ -66,6 +67,9 @@ export function ContractConversionDialog({
   const [name, setName] = useState("");
   const [activate, setActivate] = useState(true);
   const [invoiceOneTime, setInvoiceOneTime] = useState(true);
+  // SOLD-BY-1 — who sold it; defaults to the quote's owner (the rep who sold the quote).
+  const [soldBy, setSoldBy] = useState("");
+  const [sellers, setSellers] = useState<{ id: string; label: string; roleLabel: string }[]>([]);
 
   useEffect(() => {
     if (!open) return;
@@ -83,6 +87,10 @@ export function ContractConversionDialog({
       setStartDate(res.data.signedTerms?.proposedStartDate || businessDateISO());
       setName(res.data.quote.name ?? "");
       setInvoiceOneTime(res.data.oneTimeLines.length > 0);
+      setSoldBy(res.data.quote.ownerId ?? "");
+    });
+    void listSellerOptionsAction().then((res) => {
+      if (alive && res.ok) setSellers(res.data);
     });
     return () => {
       alive = false;
@@ -104,6 +112,7 @@ export function ContractConversionDialog({
         name,
         activate,
         createOneTimeInvoice: invoiceOneTime,
+        soldBy: soldBy || null,
       });
       if (!res.ok) {
         toast.error("Couldn't convert", { description: res.error });
@@ -247,6 +256,23 @@ export function ContractConversionDialog({
                 </select>
               </div>
               <p className="text-muted-foreground col-span-2 text-[11px]">{MODE_HELP[billingMode]}</p>
+              <div className="col-span-2">
+                <label className="text-muted-foreground mb-1 block text-[11px] font-medium" htmlFor="cc-sold-by">
+                  Sold by
+                </label>
+                <select id="cc-sold-by" className={SELECT_CLS} value={soldBy} onChange={(e) => setSoldBy(e.target.value)}>
+                  <option value="">Choose who sold it…</option>
+                  {sellers.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label} · {p.roleLabel}
+                      {p.id === state.quote.ownerId ? " (quote owner)" : ""}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-muted-foreground mt-1 text-[11px]">
+                  The contract belongs to this person: they, Admins, and anyone it&apos;s shared with can see it.
+                </p>
+              </div>
               <label className="col-span-2 flex items-start gap-2">
                 <input type="checkbox" className="mt-0.5" checked={activate} onChange={(e) => setActivate(e.target.checked)} />
                 <span>
@@ -295,7 +321,7 @@ export function ContractConversionDialog({
           </Button>
           <Button
             onClick={submit}
-            disabled={blocked || submitting || !startDate}
+            disabled={blocked || submitting || !startDate || !soldBy}
             className="bg-brand-gold hover:bg-brand-gold/90 text-brand-navy"
           >
             {submitting ? "Converting…" : "Create service contract"}

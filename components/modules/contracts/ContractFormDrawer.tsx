@@ -4,7 +4,8 @@
 // explicit, explained choices (the help text under each makes clear what
 // "automatic" will do before it's selected).
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "@/components/auth/AuthProvider";
 import { toast } from "sonner";
 import {
   Sheet,
@@ -19,6 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   createContractAction,
+  listSellerOptionsAction,
   updateContractAction,
 } from "@/app/(app)/contracts/actions";
 import {
@@ -121,6 +123,22 @@ export function ContractFormDrawer({
   const [lines, setLines] = useState<LineDraft[]>(() => seedLines(mode));
   const [saving, setSaving] = useState(false);
 
+  // SOLD-BY-1 — who sold it. Defaults to whoever is entering it, but is an explicit,
+  // editable choice: the person keying in a contract is often not the one who sold it.
+  // After creation only an Admin can change it (it moves commission and visibility).
+  const { user } = useAuth();
+  const isAdmin = user?.role === "Admin";
+  const [soldBy, setSoldBy] = useState<string>(c ? c.sold_by ?? "" : user?.id ?? "");
+  const [sellers, setSellers] = useState<{ id: string; label: string; roleLabel: string }[]>([]);
+  useEffect(() => {
+    if (!open) return;
+    void listSellerOptionsAction().then((res) => {
+      if (res.ok) setSellers(res.data);
+    });
+  }, [open]);
+  const soldByLocked = isEdit && !isAdmin;
+  const enteringForSomeoneElse = !isEdit && soldBy !== "" && soldBy !== user?.id;
+
   const sitesForClient = useMemo(
     () => siteOptions.filter((s) => s.clientId === clientId),
     [siteOptions, clientId]
@@ -155,6 +173,8 @@ export function ContractFormDrawer({
       notes: notes || null,
       paymentTermsDays: paymentTermsDays.trim() === "" ? null : parseInt(paymentTermsDays, 10),
       lateFee,
+      // Sent on create; on edit only when an Admin changed it.
+      soldBy: isEdit ? (soldByLocked || soldBy === (c?.sold_by ?? "") ? undefined : soldBy || null) : soldBy || null,
       lines: lines
         .filter((l) => l.description.trim() !== "")
         .map((l) => ({ description: l.description.trim(), amount: parseFloat(l.amount) || 0 })),
@@ -165,7 +185,12 @@ export function ContractFormDrawer({
       : await createContractAction(input);
     setSaving(false);
     if (res.ok) {
-      toast.success(isEdit ? "Contract updated" : "Contract created (draft)");
+      const handedOver = !isEdit && "visibleToMe" in res.data && !res.data.visibleToMe;
+      toast.success(isEdit ? "Contract updated" : "Contract created (draft)", {
+        description: handedOver
+          ? "It belongs to the person who sold it, so it won't appear in your list. An Admin can share it with you."
+          : undefined,
+      });
       onSaved();
     } else {
       toast.error(res.error);
@@ -185,6 +210,30 @@ export function ContractFormDrawer({
         </SheetHeader>
 
         <div className="mt-6 space-y-4 px-4 pb-10">
+          <Field label="Sold by" required>
+            <select
+              className={SELECT_CLS}
+              value={soldBy}
+              onChange={(e) => setSoldBy(e.target.value)}
+              disabled={soldByLocked}
+              aria-label="Sold by"
+            >
+              <option value="">Choose who sold it…</option>
+              {sellers.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                  {p.id === user?.id ? " (you)" : ""} · {p.roleLabel}
+                </option>
+              ))}
+            </select>
+            <p className="text-muted-foreground mt-1 text-[11px]">
+              {soldByLocked
+                ? "Only an Admin can change who sold a contract."
+                : "The contract belongs to this person: they, Admins, and anyone it's shared with can see it."}
+              {enteringForSomeoneElse && " You won't see it after saving unless an Admin shares it with you."}
+            </p>
+          </Field>
+
           <Field label="Contract name" required>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Fire monitoring — 200 King St" />
           </Field>

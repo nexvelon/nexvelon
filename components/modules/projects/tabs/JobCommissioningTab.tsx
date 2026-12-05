@@ -7,6 +7,7 @@
 // a witnessed signature (the pickup-slip react-signature-canvas mechanism) and
 // produces a certificate PDF.
 
+import { signOffText } from "@/lib/commissioning/sign-off";
 import { useEffect, useRef, useState } from "react";
 import SignatureCanvas from "react-signature-canvas";
 import { Plus, FileText, Download, XCircle, GripVertical } from "lucide-react";
@@ -700,6 +701,12 @@ function CommissioningItemRow({
           <span className={cn("inline-flex rounded-full px-2 py-0.5 text-[10px] font-medium uppercase", RESULT_TONE[item.result])}>
             {item.result}
           </span>
+        )}
+        {/* SOLD-BY-1 — who signed it off and when; "Not recorded" for older checks. */}
+        {signOffText(item) && (
+          <div className="text-muted-foreground mt-1 text-[10px]" data-testid="item-sign-off">
+            Signed off: {signOffText(item)}
+          </div>
         )}
       </TableCell>
       {editable && (

@@ -14,6 +14,7 @@ import { createClient as createSupabaseServerClient } from "@/lib/supabase/serve
 import { businessDateISO } from "@/lib/format";
 import { logActivity, computeChanges } from "@/lib/api/activity-log";
 import { jobLabel } from "@/lib/api/sub-agreements";
+import { signOffText } from "@/lib/commissioning/sign-off";
 import { createDeficiency } from "@/lib/api/job-deficiencies";
 import { renderCommissioningPdf } from "@/lib/pdf/render-commissioning";
 import {
@@ -65,8 +66,11 @@ export interface CommissioningRunRow extends DbCommissioningRun {
   summary: RunSummary;
 }
 
+/** SOLD-BY-1 — an item with its signer's name resolved (null = not recorded / pending). */
+export type CommissioningItemRow = DbCommissioningItem & { completed_by_name: string | null };
+
 export interface CommissioningRunDetail extends CommissioningRunRow {
-  items: DbCommissioningItem[];
+  items: CommissioningItemRow[];
 }
 
 function summarize(items: { result: DbCommissioningItemResult }[]): RunSummary {
@@ -123,7 +127,23 @@ export async function getRunById(id: string): Promise<CommissioningRunDetail | n
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (itemErr) throw new Error(`getRunById/items: ${itemErr.message}`);
-  const items = (itemData ?? []) as DbCommissioningItem[];
+  const raw = (itemData ?? []) as DbCommissioningItem[];
+  // SOLD-BY-1 — the signer's name for each completed check (null = not recorded).
+  const signerIds = [...new Set(raw.map((it) => it.completed_by).filter((x): x is string => !!x))];
+  const names = new Map<string, string>();
+  if (signerIds.length > 0) {
+    const { data: people } = await supabase
+      .from("profiles")
+      .select("id, display_name, first_name, last_name, email")
+      .in("id", signerIds);
+    for (const p of (people ?? []) as { id: string; display_name: string | null; first_name: string | null; last_name: string | null; email: string | null }[]) {
+      names.set(p.id, p.display_name || [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email || "Unnamed user");
+    }
+  }
+  const items: CommissioningItemRow[] = raw.map((it) => ({
+    ...it,
+    completed_by_name: it.completed_by ? names.get(it.completed_by) ?? null : null,
+  }));
 
   const { job, project, ...run } = r;
   return {
@@ -475,6 +495,8 @@ async function buildCertificateProps(
       expected_result: it.expected_result,
       result: it.result,
       actual_note: it.actual_note,
+      // SOLD-BY-1 — who signed it off and when; "Not recorded" for older checks.
+      signed_off: signOffText(it),
     })),
     summary: { pass: s.pass, fail: s.fail, na: s.na, total: s.total },
     opco: {

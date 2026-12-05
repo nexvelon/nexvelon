@@ -30,6 +30,8 @@ import { generateDueContractInvoices, type GenerateResult } from "@/lib/recurrin
 import { issueInvoice } from "@/lib/api/invoices";
 import { logActivity, computeChanges } from "@/lib/api/activity-log";
 import { getCurrentProfile } from "@/lib/auth/profile";
+import { ROLE_LABELS } from "@/lib/permissions";
+import type { Role } from "@/lib/types";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   getContractConversionState,
@@ -188,26 +190,65 @@ export async function listPendingDraftsAction(): Promise<ActionResult<PendingCon
   }
 }
 
+// SOLD-BY-1 — the people a contract can be "sold by": every active user (a portal
+// client login is not staff). The form defaults to whoever is entering it.
+export async function listSellerOptionsAction(): Promise<
+  ActionResult<{ id: string; label: string; roleLabel: string }[]>
+> {
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
+  try {
+    const gate = await requireContractsManage();
+    if (!gate.ok) return gate;
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .select("id, display_name, first_name, last_name, email, role, status")
+      .eq("status", "Active")
+      .neq("role", "ClientPortal");
+    if (error) return { ok: false, error: "Couldn't load the list of people." };
+    return {
+      ok: true,
+      data: (data ?? [])
+        .map((p) => ({
+          id: p.id as string,
+          label:
+            (p.display_name as string | null) ||
+            [p.first_name, p.last_name].filter(Boolean).join(" ") ||
+            (p.email as string | null) ||
+            "Unnamed user",
+          roleLabel: ROLE_LABELS[p.role as Role] ?? String(p.role),
+        }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
 // ─── Mutations ───────────────────────────────────────────────────────────────
 
 export async function createContractAction(
   input: ServiceContractInput
-): Promise<ActionResult<{ id: string }>> {
+): Promise<ActionResult<{ id: string; visibleToMe: boolean }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
   try {
     const gate = await requireContractsManage();
     if (!gate.ok) return gate;
     const invalid = validate(input);
     if (invalid) return { ok: false, error: invalid };
-    const row = await createServiceContract(input, gate.actorId);
-    await logActivity("service_contract", row.id, "create", {}, {
-      entityLabel: row.name,
+    // SOLD-BY-1 — the seller is chosen on the form (it defaults to whoever is entering
+    // it, but is never assumed here: that assumption is the bug being fixed).
+    if (!input.soldBy) return { ok: false, error: "Choose who sold this contract." };
+    const { id, contract } = await createServiceContract(input);
+    await logActivity("service_contract", id, "create", {}, {
+      entityLabel: input.name,
       parentType: "client",
-      parentId: row.client_id,
+      parentId: input.clientId,
     });
     revalidatePath("/contracts");
     revalidatePath(`/clients/${input.clientId}`);
-    return { ok: true, data: { id: row.id } };
+    // The person entering a contract sold by someone else doesn't see it afterwards.
+    return { ok: true, data: { id, visibleToMe: contract !== null } };
   } catch (e) {
     return fail(e);
   }
@@ -225,7 +266,15 @@ export async function updateContractAction(
     if (invalid) return { ok: false, error: invalid };
     const before = await getServiceContract(id);
     if (!before) return { ok: false, error: "Contract not found." };
-    const row = await updateServiceContract(id, input, gate.actorId);
+    // SOLD-BY-1 — moving a sale moves money and visibility: Admin only (the database
+    // refuses anyone else too). Unchanged → not sent at all.
+    const soldByChanged = input.soldBy !== undefined && input.soldBy !== before.contract.sold_by;
+    if (soldByChanged) {
+      const me = await getCurrentProfile();
+      if (me?.role !== "Admin") return { ok: false, error: "Only an Admin can change who sold a contract." };
+      if (!input.soldBy) return { ok: false, error: "Choose who sold this contract." };
+    }
+    const row = await updateServiceContract(id, { ...input, soldBy: soldByChanged ? input.soldBy : undefined }, gate.actorId);
     // Diff header fields only (lines are replaced wholesale; the value change is
     // captured as a marker, never a raw dump).
     const changes = computeChanges(

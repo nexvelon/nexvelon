@@ -55,6 +55,7 @@ export function ContractDetail({
   siteOptions,
   lateFees = null,
   credits = [],
+  soldByLabel = null,
 }: {
   detail: ServiceContractDetail;
   canManage: boolean;
@@ -63,6 +64,8 @@ export function ContractDetail({
   /** null = the viewer can't see financials (late fees are hidden, not faked). */
   lateFees?: LateFeeRow[] | null;
   credits?: DbServiceContractCredit[];
+  /** SOLD-BY-1 — who sold it (the owner); null = not recorded. */
+  soldByLabel?: string | null;
 }) {
   const router = useRouter();
   const c = detail.contract;
@@ -152,6 +155,7 @@ export function ContractDetail({
       />
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <Fact label="Sold by">{soldByLabel ?? "Not recorded"}</Fact>
         <Fact label="Status">
           <span
             className={cn(
