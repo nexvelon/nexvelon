@@ -14,7 +14,8 @@ const h = vi.hoisted(() => ({
   } | null,
   taken: false,
   takenArgs: [] as unknown[],
-  updateQuoteNumber: vi.fn(async () => {}),
+  updateQuoteNumber: vi.fn(async () => ({ from: "Q-10000" })),
+  logAudit: vi.fn(async () => {}),
 }));
 
 vi.mock("@/lib/api/quotes", () => ({
@@ -34,7 +35,7 @@ vi.mock("@/lib/api/quotes", () => ({
 vi.mock("@/lib/api/projects", () => ({ getProjectRow: vi.fn() }));
 vi.mock("@/lib/auth/profile", () => ({ getCurrentProfile: async () => h.profile }));
 vi.mock("@/lib/api/quote-audit", () => ({
-  logQuoteAuditEvent: vi.fn(async () => {}),
+  logQuoteAuditEvent: h.logAudit,
   getQuoteAuditEvents: vi.fn(),
   deleteQuoteAuditById: vi.fn(),
   deleteAllQuoteAuditForQuote: vi.fn(),
@@ -92,6 +93,18 @@ describe("updateQuoteNumberAction", () => {
     const res = await updateQuoteNumberAction({ quoteId: "q1", newNumber: "Q-10002" });
     expect(res.ok).toBe(true);
     expect(h.updateQuoteNumber).toHaveBeenCalledWith("q1", "Q-10002");
+  });
+
+  it("audits the renumber from the old number to the new one (DATA-FIX-3)", async () => {
+    h.logAudit.mockClear();
+    await updateQuoteNumberAction({ quoteId: "q1", newNumber: "Q-10002" });
+    expect(h.logAudit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        quoteId: "q1",
+        eventType: "renumbered",
+        changes: { number: { from: "Q-10000", to: "Q-10002" } },
+      })
+    );
   });
 
   it("allows an admin-custom prefixed identifier (INV-2024-1)", async () => {

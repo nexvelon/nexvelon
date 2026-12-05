@@ -239,6 +239,13 @@ export interface QuoteSection {
 export interface Quote {
   id: ID;
   number: string;
+  /**
+   * DATA-FIX-3 — numbers this quote had before it was renumbered, oldest first.
+   * Read-only: it mirrors the quotes.previous_numbers column (migration 0146) and
+   * is never stored in the data blob. Quote search matches it, so a number a
+   * client quotes back still finds the quote after a renumber.
+   */
+  previousNumbers?: string[];
   name?: string;
   clientId: ID;
   siteId?: ID;

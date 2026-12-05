@@ -25,6 +25,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { useQuotes } from "@/lib/quote-store";
+import { quoteMatchesSearch } from "@/lib/quote-helpers";
 import {
   searchClientsAction,
   type SearchResult,
@@ -83,11 +84,8 @@ export function GlobalSearch({ open, onOpenChange }: Props) {
   const allQuotes = useQuotes();
   const q = query.trim().toLowerCase();
   const filteredQuotes = q
-    ? allQuotes.filter(
-        (qt) =>
-          (qt.number ?? "").toLowerCase().includes(q) ||
-          (qt.name ?? "").toLowerCase().includes(q)
-      )
+    ? // DATA-FIX-3 — number, any earlier number, or name.
+      allQuotes.filter((qt) => quoteMatchesSearch(qt, q, [qt.name]))
     : [];
 
   // Cmd+K / Ctrl+K — same known-good pattern as the quote-builder palette
@@ -251,7 +249,7 @@ export function GlobalSearch({ open, onOpenChange }: Props) {
               {filteredQuotes.slice(0, 8).map((qt) => (
                 <CommandItem
                   key={qt.id}
-                  value={`quote ${qt.number ?? ""} ${qt.name ?? ""}`}
+                  value={`quote ${qt.number ?? ""} ${(qt.previousNumbers ?? []).join(" ")} ${qt.name ?? ""}`}
                   onSelect={() => go(`/quotes/${qt.id}`)}
                 >
                   <FileText className="mr-2 h-4 w-4" />
@@ -259,6 +257,11 @@ export function GlobalSearch({ open, onOpenChange }: Props) {
                     <span>
                       {qt.number || qt.name || `Quote ${qt.id.slice(0, 8)}`}
                     </span>
+                    {qt.previousNumbers && qt.previousNumbers.length > 0 && (
+                      <span className="text-muted-foreground text-[11px]">
+                        Previously {qt.previousNumbers.join(", ")}
+                      </span>
+                    )}
                   </div>
                 </CommandItem>
               ))}

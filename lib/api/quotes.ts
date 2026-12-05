@@ -18,6 +18,8 @@ async function db() {
 interface QuoteRow {
   id: string;
   data: Quote;
+  // DATA-FIX-3 (0146) — earlier numbers, kept for search. NULL when never renumbered.
+  previous_numbers?: string[] | null;
 }
 
 // uuid columns reject app strings like "" — coerce non-uuid/empty to null.
@@ -27,16 +29,26 @@ function asUuidOrNull(v: string | undefined | null): string | null {
   return v && UUID_RE.test(v) ? v : null;
 }
 
-/** The assembled Quote is exactly the stored `data` blob. */
+/** The assembled Quote is the stored `data` blob, plus any earlier numbers. */
 function toQuote(row: QuoteRow): Quote {
-  return row.data;
+  return row.previous_numbers && row.previous_numbers.length > 0
+    ? { ...row.data, previousNumbers: row.previous_numbers }
+    : row.data;
+}
+
+/** The blob to store: previousNumbers lives in its own column, never in `data`. */
+function toBlob(quote: Quote): Quote {
+  if (!("previousNumbers" in quote)) return quote;
+  const { previousNumbers: _omit, ...rest } = quote;
+  void _omit;
+  return rest as Quote;
 }
 
 export async function listQuotes(): Promise<Quote[]> {
   const supabase = await db();
   const { data, error } = await supabase
     .from("quotes")
-    .select("id, data")
+    .select("id, data, previous_numbers")
     .order("created_at", { ascending: false });
   if (error) throw new Error(`listQuotes: ${error.message}`);
   return ((data ?? []) as QuoteRow[]).map(toQuote);
@@ -112,7 +124,7 @@ export async function getQuoteById(id: string): Promise<Quote | null> {
   const supabase = await db();
   const { data, error } = await supabase
     .from("quotes")
-    .select("id, data")
+    .select("id, data, previous_numbers")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`getQuoteById: ${error.message}`);
@@ -152,7 +164,7 @@ export async function upsertQuote(quote: Quote): Promise<Quote> {
     intended_target_project_id: intendedProjectId,
     // 0088 — mirror the operator-editable quote date to a queryable column.
     quote_date: quote.quoteDate ?? null,
-    data: quote,
+    data: toBlob(quote),
   };
 
   const { data, error } = await supabase
@@ -197,18 +209,31 @@ export async function quoteNumberTaken(
 // Targeted field updates. These patch the jsonb `data` blob (source of truth)
 // AND the mirror column, but DELIBERATELY do not go through upsertQuote — which
 // re-stamps owner_id from the session and would reassign ownership on an edit.
+/**
+ * Renumber a quote. DATA-FIX-3 — the number it had is kept in previous_numbers
+ * (searchable), and returned so the caller can audit from → to.
+ */
 export async function updateQuoteNumber(
   id: string,
   newNumber: string
-): Promise<void> {
+): Promise<{ from: string | null }> {
   const supabase = await db();
   const q = await getQuoteById(id);
   if (!q) throw new Error("Quote not found");
+  const from = q.number || null;
+  const previous = q.previousNumbers ?? [];
+  const previous_numbers =
+    from && from !== newNumber && !previous.includes(from) ? [...previous, from] : previous;
   const { error } = await supabase
     .from("quotes")
-    .update({ number: newNumber, data: { ...q, number: newNumber } })
+    .update({
+      number: newNumber,
+      data: toBlob({ ...q, number: newNumber }),
+      previous_numbers: previous_numbers.length > 0 ? previous_numbers : null,
+    })
     .eq("id", id);
   if (error) throw new Error(`updateQuoteNumber: ${error.message}`);
+  return { from };
 }
 
 export async function updateQuoteDate(
@@ -220,7 +245,7 @@ export async function updateQuoteDate(
   if (!q) throw new Error("Quote not found");
   const { error } = await supabase
     .from("quotes")
-    .update({ quote_date: newDate, data: { ...q, quoteDate: newDate } })
+    .update({ quote_date: newDate, data: toBlob({ ...q, quoteDate: newDate }) })
     .eq("id", id);
   if (error) throw new Error(`updateQuoteDate: ${error.message}`);
 }

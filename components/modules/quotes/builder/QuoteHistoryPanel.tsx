@@ -49,6 +49,9 @@ const TS_FMT = new Intl.DateTimeFormat("en-CA", {
 
 type AuditChanges = {
   status?: { from: string | null; to: string };
+  // DATA-FIX-3 — a renumber: the old and new number, and why (when given).
+  number?: { from: string | null; to: string };
+  reason?: string | null;
   rejectionReason?: string | null;
   rejectionSource?: string | null;
   closingReason?: string | null;
@@ -80,6 +83,10 @@ function describeChange(c: QuoteDiffChange): string {
 function describe(ev: DbQuoteAuditLog): string {
   const c = (ev.changes ?? {}) as AuditChanges;
   if (ev.event_type === "created") return "Created";
+  if (ev.event_type === "renumbered") {
+    const reason = c.reason ? ` — ${c.reason}` : "";
+    return `Renumbered ${c.number?.from ?? "—"} → ${c.number?.to ?? "—"}${reason}`;
+  }
   if (ev.event_type === "status_changed") {
     const to = c.status?.to;
     const from = c.status?.from ?? "—";

@@ -880,7 +880,8 @@ export async function updateQuoteNumberAction(input: {
       return { ok: false, error: "duplicate_exists" };
     }
 
-    await updateQuoteNumber(input.quoteId, num);
+    // DATA-FIX-3 — the old number is kept on the quote (searchable) and audited.
+    const { from } = (await updateQuoteNumber(input.quoteId, num)) ?? { from: null };
 
     // Best-effort audit — never fail the edit on a log error.
     try {
@@ -889,8 +890,8 @@ export async function updateQuoteNumberAction(input: {
         quoteId: input.quoteId,
         actorId: actor.id,
         actorName: actor.name,
-        eventType: "updated",
-        changes: { number: { from: null, to: num } },
+        eventType: "renumbered",
+        changes: { number: { from, to: num } },
       });
     } catch (logErr) {
       console.error("[quote_audit] number update log failed:", logErr);

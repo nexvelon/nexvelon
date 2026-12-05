@@ -116,6 +116,17 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Quotes — no two quotes share a number, and an old number still finds its quote (DATA-FIX-3)
+
+- **The two empty duplicate quotes were renumbered:** the blank Excelligent Care quote is now
+  Q-260723 and the blank Trade name XYZ quote is now Q-260724. The real quotes keep Q-260720
+  (Waterloo) and Q-260722.
+- **Searching a quote's old number still finds it**, in the quotes list and in global search,
+  which shows "Previously Q-…".
+- **Changing a quote's number now keeps the old one** and records old → new in the quote's
+  history.
+- **The database now refuses a second quote with the same number.**
+
 ### Clients — Sales Reps can add their own clients and sites (SCOPE-3)
 
 - **Sales Reps can now add a client, and see it straight away.** A client you add is visible to
