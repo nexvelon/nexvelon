@@ -170,12 +170,14 @@ export async function createClient(payload: DbClientInsert): Promise<DbClient> {
     finalPayload.client_code = String(code);
   }
 
-  const { data, error } = await supabase
-    .from("clients")
-    .insert(finalPayload)
-    .select("*")
-    .single();
+  // SCOPE-4 — insert WITHOUT returning, then read it back. A Sales Rep sees a client
+  // through a grant (client_assignments), and the grant to its creator is written by
+  // an AFTER INSERT trigger — so INSERT … RETURNING would be refused for them.
+  const id = crypto.randomUUID();
+  const { error } = await supabase.from("clients").insert({ ...finalPayload, id });
   if (error) throw new Error(`createClient: ${error.message}`);
+  const { data, error: readErr } = await supabase.from("clients").select("*").eq("id", id).single();
+  if (readErr) throw new Error(`createClient: ${readErr.message}`);
   return data as DbClient;
 }
 

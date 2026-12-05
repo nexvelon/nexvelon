@@ -18,6 +18,7 @@ const LINK_COLS = [
 /** Tables that link to scoped records but are deliberately NOT in 0141's list. */
 const ALLOWLIST: Record<string, string> = {
   site_assignments: "The assignment table itself; own rows or Admin (its own policy in 0141).",
+  client_assignments: "SCOPE-4 client grant table; own rows or Admin, Admin-only writes (its own policies in 0147).",
   quote_audit_log: "Already Admin-only read (0038); writes are service-role.",
   inventory_stock:
     "Company stock, not site data (doc 2b). site_id only marks where a unit is allocated; the joined site name is hidden by the sites policy.",

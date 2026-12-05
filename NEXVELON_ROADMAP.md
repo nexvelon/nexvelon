@@ -252,6 +252,20 @@ Each line is scoped to a single Claude Code paste.
     - **Follow-up:** client codes are unique but chosen by a MAX+1 with no reservation, so two
       creates in the same instant can collide (the second fails loudly). Use a counter if it
       ever happens.
+  - **✅ SCOPE-4 (2026-12-04, migration 0147):**
+    - A client is visible to "a site I hold OR a grant on this client". The SCOPE-3 "a client I
+      created" rule is gone: `clients.created_by` is a record only and grants nothing.
+    - New `client_assignments` table (same shape as `site_assignments`; Admin-only writes) and a
+      "Who can see this client" control matching the site picker, with one audit row per grant
+      and per removal.
+    - Creating a client grants it to the creator via an AFTER INSERT trigger (audited), which an
+      Admin can remove. Backfill: 0 clients (all 4 existing clients have no creator).
+    - Each row says when the person still sees the client through its sites.
+    - Design, findings and the quotes/projects extension: `docs/SCOPE4_CLIENT_GRANTS.md`.
+    - **Follow-ups:**
+      - the SCOPE-3 automatic *site* grant to a creator writes no audit row (the client one does);
+      - per-record grants for quotes and projects (`quote_assignments` / `project_assignments`
+        on the same mechanism), if Jay wants them.
   - **Follow-ups (not built):**
     - a scoped "my sites" filter for scheduled reports, so non-Admins could receive them;
     - attaching a site to Jay's 7 site-less quotes so reps can be given them;
