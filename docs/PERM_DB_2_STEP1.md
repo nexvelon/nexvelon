@@ -136,7 +136,7 @@ PERM-DB-2 closes the **writes**. Reading is still open to every role, Sales Rep 
 | tech_absences / tech_certifications reads | everyone | the tech (linked login), Admin, `scheduling:viewInternal` |
 
 - **Jay's decisions:**
-  - Admin audit deletes stay, and each one asks "with reason" (recorded in `audit_deletions` with a snapshot of the erased rows) or "no trace".
+  - Admin audit deletes stay, and every one is recorded in `audit_deletions` with a snapshot of the erased rows and a mandatory reason. *(Revised by Jay the same day: the "no trace" option first shipped with 0162 was removed in 0163 — see `docs/AUDIT_DEL_2.md`.)*
   - Tech records are readable by the tech, Admin, the scheduler and the PM.
   - Outside-domain recipients need Admin.
 - **Proof:** `supabase/tests/perm_db_2_write_check.sql` ran live and rolled back: **174 checks**, with every write refused or allowed exactly as the app's gate says.

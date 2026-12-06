@@ -116,6 +116,18 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — deleting audit history is always recorded (no "no trace" option)
+
+- **Admin's five history-delete buttons have one behaviour.** Deleting a quote history
+  entry, a quote's whole history, a settings history entry, a stock movement, or a
+  part's whole movement history now always asks for a reason (required) and records
+  who, when and exactly what was erased under Settings → Deleted Audit Records. The
+  "delete with no trace" choice is gone.
+- **The record of deletions can't be edited or deleted** by anyone, Admin included.
+- **A part with stock movement history can no longer be deleted.** Before, deleting a
+  part (anyone with Inventory → delete, Warehouse included) silently erased its whole
+  movement history. Now the delete is refused and the history is kept.
+
 ### Security — project cost no longer shows through other screens (cost-leak fix)
 
 - A figure about a project now needs the **projects: see cost** switch on every
@@ -150,12 +162,12 @@
 - **History can't be rewritten.** Quote history, settings history, permission changes
   and stock movements can only be added to. Nobody can edit or delete them directly,
   Admin included.
-- **Deleting history is a deliberate choice.** When an Admin deletes history (a quote
+- **Deleting history is always recorded.** When an Admin deletes history (a quote
   history entry or a whole quote's history, a settings history entry, a stock movement
-  or a part's whole movement history), they choose:
-  - **delete with a reason:** recorded permanently with who, when and exactly what was
-    erased, under Settings → Deleted Audit Records;
-  - **delete with no trace:** nothing is recorded.
+  or a part's whole movement history), they must type a reason, and the deletion is
+  recorded permanently with who, when and exactly what was erased, under Settings →
+  Deleted Audit Records. *(Corrected by the entry above: the "delete with no trace"
+  option that briefly shipped here has been removed.)*
 - **Scheduled reports:** only the report's owner or an Admin can add recipients, and only
   an Admin can add someone whose account email is outside the company.
 - **Technicians' personal records:** absences (including sick days) and certifications

@@ -1,5 +1,5 @@
 "use server";
-import { parseAuditDeleteMode, recordAuditDeletion, snapshotAuditRows } from "@/lib/api/audit-deletions";
+import { deleteAuditRowsWithRecord, parseAuditDeleteReason } from "@/lib/api/audit-deletions";
 import { requireModule } from "@/lib/permissions/module-access";
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can, requireAdmin } from "@/lib/permissions/resolve";
@@ -21,8 +21,6 @@ import {
   adjustStockQuantity,
   deleteReceivedBatchRows,
   setBatchRowQuantity,
-  deleteMovementById,
-  deleteAllMovementsForProduct,
   type MoveDestination,
   type MoveStockResult,
   type CustodyResult,
@@ -276,8 +274,9 @@ export async function setBatchRowQuantityAction(
 // itself on the product's Activity tab (who cleared history, when) even though
 // the deleted rows are gone. `productId` is the page to revalidate; for the
 // per-row delete it must be passed so the part page re-syncs.
-// PERM-DB-2 (Jay) — Admin chooses: record the deletion with a reason, or no trace (no
-// record anywhere, the activity line included).
+// AUDIT-DEL-2 (Jay) — every delete is recorded in audit_deletions (who, when, a snapshot
+// of what was erased, a mandatory reason) and noted on the part's Activity tab. There is
+// no "no trace" option; the database refuses any other delete of these rows (0163).
 export async function deleteMovementByIdAction(
   id: string,
   productId?: string,
@@ -286,18 +285,18 @@ export async function deleteMovementByIdAction(
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
-    const parsed = parseAuditDeleteMode(how);
+    const parsed = parseAuditDeleteReason(how);
     if (!parsed.ok) return { ok: false, error: parsed.error };
-    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("stock_movements", "id", id) : [];
-    const deleted = await deleteMovementById(id);
-    await recordAuditDeletion({ mode: parsed.mode, table: "stock_movements", scope: "one stock movement", rows });
+    const n = await deleteAuditRowsWithRecord(
+      { table: "stock_movements", column: "id", value: id },
+      "one stock movement",
+      parsed.reason
+    );
     if (productId) {
-      if (parsed.mode.mode === "with_reason") {
-        await logStock(productId, "delete", `Deleted a movement record — ${parsed.mode.reason}`);
-      }
+      if (n > 0) await logStock(productId, "delete", `Deleted a movement record — ${parsed.reason}`);
       revalidateProduct(productId);
     }
-    return { ok: true, data: { deleted } };
+    return { ok: true, data: { deleted: n > 0 } };
   } catch (e) {
     return fail(e);
   }
@@ -310,13 +309,15 @@ export async function deleteAllMovementsForProductAction(
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
-    const parsed = parseAuditDeleteMode(how);
+    const parsed = parseAuditDeleteReason(how);
     if (!parsed.ok) return { ok: false, error: parsed.error };
-    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("stock_movements", "product_id", productId) : [];
-    const deleted = await deleteAllMovementsForProduct(productId);
-    await recordAuditDeletion({ mode: parsed.mode, table: "stock_movements", scope: `all movement history for part ${productId}`, rows });
-    if (parsed.mode.mode === "with_reason") {
-      await logStock(productId, "delete", `Purged movement history (${deleted}) — ${parsed.mode.reason}`);
+    const deleted = await deleteAuditRowsWithRecord(
+      { table: "stock_movements", column: "product_id", value: productId },
+      `all movement history for part ${productId}`,
+      parsed.reason
+    );
+    if (deleted > 0) {
+      await logStock(productId, "delete", `Purged movement history (${deleted}) — ${parsed.reason}`);
     }
     revalidateProduct(productId);
     return { ok: true, data: { deleted } };

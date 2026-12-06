@@ -1,5 +1,5 @@
 "use server";
-import { parseAuditDeleteMode, recordAuditDeletion, snapshotAuditRows } from "@/lib/api/audit-deletions";
+import { deleteAuditRowsWithRecord, parseAuditDeleteReason } from "@/lib/api/audit-deletions";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // POLISH-17 — server actions for the locked legal-document editor + audit log.
@@ -15,7 +15,6 @@ import {
   insertAuditRow,
   listAuditRows,
   getAuditRow,
-  deleteAuditRow,
   type DbSettingsAuditRow,
   type AuditFilters,
 } from "@/lib/api/settings-audit";
@@ -140,11 +139,10 @@ export async function restoreLegalDocumentAction(
   }
 }
 
-/** POLISH-30 — Admin-only hard delete of a single audit-log version. Permanent;
- *  the deletion itself is intentionally NOT logged. Any entry that restored from
- *  this version keeps working (its restored_from_audit_id FK is ON DELETE SET
- *  NULL). This relaxes POLISH-17's append-only guarantee, by request. */
-// PERM-DB-2 (Jay) — Admin chooses: record the deletion with a reason, or no trace.
+/** POLISH-30 — Admin-only delete of a single audit-log version. Any entry that
+ *  restored from this version keeps working (its restored_from_audit_id FK is ON
+ *  DELETE SET NULL). AUDIT-DEL-2 (Jay): the deletion is always recorded in
+ *  audit_deletions with a mandatory reason; there is no "no trace" option (0163). */
 export async function deleteAuditEntryAction(
   auditId: string,
   how?: unknown
@@ -152,11 +150,13 @@ export async function deleteAuditEntryAction(
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
-    const parsed = parseAuditDeleteMode(how);
+    const parsed = parseAuditDeleteReason(how);
     if (!parsed.ok) return { ok: false, error: parsed.error };
-    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("settings_audit_log", "id", auditId) : [];
-    await deleteAuditRow(auditId);
-    await recordAuditDeletion({ mode: parsed.mode, table: "settings_audit_log", scope: "one settings history entry", rows });
+    await deleteAuditRowsWithRecord(
+      { table: "settings_audit_log", column: "id", value: auditId },
+      "one settings history entry",
+      parsed.reason
+    );
     revalidatePath("/settings");
     return { ok: true, data: { deleted: true } };
   } catch (e) {

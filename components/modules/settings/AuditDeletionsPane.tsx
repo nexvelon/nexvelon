@@ -1,8 +1,8 @@
 "use client";
 
-// PERM-DB-2 addendum (Jay) — every audit-history deletion Admin chose to RECORD: who, when,
-// which history, how many rows, the reason, and a snapshot of exactly what was erased.
-// ("No trace" deletions, by design, appear nowhere.) Admin only; read-only.
+// AUDIT-DEL-2 (Jay) — every audit-history deletion: who, when, which history, how many
+// rows, the reason, and a snapshot of exactly what was erased. Every delete is recorded
+// (there is no "no trace" option, 0163). Admin only; read-only.
 
 import { Fragment, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
@@ -30,8 +30,8 @@ export function AuditDeletionsPane() {
       <div>
         <h2 className="text-brand-navy font-serif text-lg">Deleted audit records</h2>
         <p className="text-muted-foreground text-sm">
-          Audit history an Admin deleted and chose to record — who, when, why, and exactly what was erased.
-          Deletions made &ldquo;with no trace&rdquo; are not listed.
+          Every piece of audit history an Admin has deleted — who, when, why, and exactly what was erased.
+          This record can&rsquo;t be edited or deleted.
         </p>
       </div>
       <Card className="bg-card overflow-hidden p-0 shadow-sm">

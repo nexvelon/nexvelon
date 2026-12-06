@@ -311,9 +311,9 @@ export async function deleteProduct(id: string): Promise<void> {
       // PARTS-1: the FK RESTRICT can fire from inventory_stock OR
       // purchase_order_lines — name both so the message is accurate.
       throw new Error(
-        "Cannot delete this part — it's still referenced by stock units or " +
-          "purchase-order lines. Remove its stock and detach it from any " +
-          "purchase orders first."
+        "Cannot delete this part — it's still referenced by stock units, " +
+          "purchase-order lines or its stock movement history. Stock history " +
+          "is kept permanently, so a part that has moved stock can't be deleted."
       );
     }
     throw new Error(`deleteProduct: ${error.message}`);
