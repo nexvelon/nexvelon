@@ -44,7 +44,8 @@ async function gate(): Promise<
   if (!(await can("projects", "view"))) {
     return { ok: false, error: "You don't have permission to view this project." };
   }
-  return { ok: true, canSeeCost: await can("financials", "edit") };
+  // PERM-GRANULAR-1 1d — project cost is projects:viewCost (was financials:edit).
+  return { ok: true, canSeeCost: await can("projects", "viewCost") };
 }
 
 /** Null every cost-derived leg; keep the billing side. */
@@ -117,7 +118,7 @@ export async function getWipPortfolioAction(): Promise<ActionResult<WipPortfolio
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
-    if (!me || !(await can("financials", "edit"))) {
+    if (!me || !(await can("projects", "viewCost"))) {
       return { ok: false, error: "You don't have permission to view WIP." };
     }
     return { ok: true, data: await getWipPortfolio() };
@@ -132,7 +133,7 @@ export async function exportWipCsvAction(): Promise<
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
     const me = await getCurrentProfile();
-    if (!me || !(await can("financials", "edit"))) {
+    if (!me || !(await can("projects", "viewCost"))) {
       return { ok: false, error: "You don't have permission to export WIP." };
     }
     const portfolio = await getWipPortfolio();

@@ -49,7 +49,8 @@ interface Props {
   projectId: string;
   costCenter: { id: string; cc_number: string; name: string };
   entries: LabourEntry[];
-  total: number;
+  /** PERM-GRANULAR-1 1d — null without projects:viewCost (shown as "—", never $0). */
+  total: number | null;
   techs: DbTech[]; // active techs only
   canEdit: boolean;
   onChanged: () => void;
@@ -96,7 +97,7 @@ export function CostCenterLabour({
     setTechId(e.tech_id ?? "");
     setWorkedOn(e.worked_on);
     setHours(String(e.hours));
-    setCostRate(String(e.cost_rate));
+    setCostRate(e.cost_rate == null ? "" : String(e.cost_rate));
     setNote(e.note ?? "");
     setDialogOpen(true);
   }
@@ -231,7 +232,7 @@ export function CostCenterLabour({
           · {entries.length}
         </span>
         <span className="text-brand-charcoal ml-auto rounded-full bg-[var(--brand-card)] px-2 py-0.5 text-[11px] font-semibold tabular-nums">
-          {formatCurrency(total)}
+          {total == null ? "—" : formatCurrency(total)}
         </span>
       </button>
 
@@ -258,10 +259,10 @@ export function CostCenterLabour({
                     {hoursLabel(Number(e.hours))}
                   </span>
                   <span className="text-muted-foreground w-24 shrink-0 text-right tabular-nums">
-                    {formatCurrency(Number(e.cost_rate))}/h
+                    {e.cost_rate == null ? "—" : `${formatCurrency(Number(e.cost_rate))}/h`}
                   </span>
                   <span className="text-brand-charcoal w-24 shrink-0 text-right font-semibold tabular-nums">
-                    {formatCurrency(Number(e.amount))}
+                    {e.amount == null ? "—" : formatCurrency(Number(e.amount))}
                   </span>
                   {e.note ? (
                     <span className="text-muted-foreground flex-1 truncate" title={e.note}>

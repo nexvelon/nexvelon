@@ -101,6 +101,7 @@ export function JobDetailView({
   rollup,
   canEdit,
   canViewFinancials,
+  canEditCost = false,
   costCenters,
   invoices,
   purchaseOrders,
@@ -115,6 +116,8 @@ export function JobDetailView({
   rollup: DbJobRollup;
   canEdit: boolean;
   canViewFinancials: boolean;
+  /** PERM-GRANULAR-1 1d — projects:editCost. */
+  canEditCost?: boolean;
   costCenters: DbProjectCostCenter[];
   invoices: InvoiceListRow[];
   purchaseOrders: PurchaseOrderListRow[];
@@ -365,6 +368,7 @@ export function JobDetailView({
           costCenters={costCenters}
           canEdit={canEdit}
           canViewFinancials={canViewFinancials}
+          canEditCost={canEditCost}
         />
       )}
 

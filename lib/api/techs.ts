@@ -6,7 +6,16 @@ import "server-only";
 // feeds the Settings → Techs pane and the project Add-labour Select.
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { TECH_COLUMNS, withTechRates } from "@/lib/permissions/project-cost";
 import type { DbTech } from "@/lib/types/database";
+
+// PERM-GRANULAR-1 1d (migration 0152) — default_cost_rate is not readable by
+// signed-in users (Admin included); it is merged through the gated
+// nx_tech_cost_rates, so it is null for anyone without projects:viewCost. Writes are
+// Admin-only in the database as well (they were USING (true)).
+async function withRate(row: unknown): Promise<DbTech> {
+  return (await withTechRates([row as { id: string }]))[0] as unknown as DbTech;
+}
 
 async function db() {
   return createSupabaseServerClient();
@@ -17,11 +26,11 @@ export async function listTechs(): Promise<DbTech[]> {
   const supabase = await db();
   const { data, error } = await supabase
     .from("techs")
-    .select("*")
+    .select(TECH_COLUMNS)
     .order("is_active", { ascending: false })
     .order("name", { ascending: true });
   if (error) throw new Error(`listTechs: ${error.message}`);
-  return (data ?? []) as DbTech[];
+  return (await withTechRates((data ?? []) as unknown as { id: string }[], supabase)) as unknown as DbTech[];
 }
 
 /** Create a tech. Name must be unique (DB enforces). */
@@ -33,13 +42,13 @@ export async function createTech(
   const { data, error } = await supabase
     .from("techs")
     .insert({ name, default_cost_rate })
-    .select("*")
+    .select(TECH_COLUMNS)
     .single();
   if (error) {
     if (error.code === "23505") throw new Error(`"${name}" already exists.`);
     throw new Error(`createTech: ${error.message}`);
   }
-  return data as DbTech;
+  return withRate(data);
 }
 
 /** Update a tech's name, default cost rate, and/or active flag. */
@@ -57,13 +66,13 @@ export async function updateTech(
     .from("techs")
     .update(fields)
     .eq("id", id)
-    .select("*")
+    .select(TECH_COLUMNS)
     .single();
   if (error) {
     if (error.code === "23505") throw new Error(`That name already exists.`);
     throw new Error(`updateTech: ${error.message}`);
   }
-  return data as DbTech;
+  return withRate(data);
 }
 
 /**

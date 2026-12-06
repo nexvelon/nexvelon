@@ -53,8 +53,9 @@ describe("gating", () => {
     }
   });
 
-  it("projects:view but NOT financials:edit (ProjectManager) → redacted board", async () => {
-    h.profile = { id: "u2", role: "ProjectManager", status: "Active" };
+  // PERM-GRANULAR-1 1d — the cost side is projects:viewCost (PMs now hold it).
+  it("projects:view but NOT projects:viewCost (ViewOnly) → redacted board", async () => {
+    h.profile = { id: "u2", role: "ViewOnly", status: "Active" };
     const r = await getProjectPerformanceBoardAction("p1");
     expect(r.ok).toBe(true);
     if (r.ok) {

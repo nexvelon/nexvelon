@@ -97,6 +97,10 @@ async function require(
   if (!(await can(resource, action))) {
     return { ok: false, error: "You don't have permission to do that." };
   }
+  // PERM-GRANULAR-1 1d — changing cost needs seeing it too (no blind edits).
+  if (action === "editCost" && !(await can(resource, "viewCost"))) {
+    return { ok: false, error: "You don't have permission to do that." };
+  }
   return { ok: true, actorId: me.id };
 }
 
@@ -460,8 +464,9 @@ export async function getDispatchBoardAction(window: {
 
 // ─── The cost seam + audit trail (SCHED-4) ────────────────────────────────────
 
-// Convert a COMPLETED booking into a labour cost entry — gated financials:edit
-// because it CREATES cost (not merely a scheduling action). Returns the typed
+// Convert a COMPLETED booking into a labour cost entry — gated projects:editCost
+// (PERM-GRANULAR-1 1d; was financials:edit) because it CREATES cost (not merely a
+// scheduling action). Undoing it deletes cost, so it needs the same. Returns the typed
 // ConvertResult so the UI surfaces not_completed / already_converted /
 // no_cost_center honestly.
 export async function convertBookingToLabourAction(input: {
@@ -470,7 +475,7 @@ export async function convertBookingToLabourAction(input: {
 }): Promise<ActionResult<ConvertResult>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
-    const gate = await require("edit", "financials");
+    const gate = await require("editCost", "projects");
     if (!gate.ok) return gate;
     const result = await convertBookingToLabour({ ...input, actorId: gate.actorId });
     revalidatePath("/scheduling");
@@ -485,7 +490,7 @@ export async function unconvertBookingAction(
 ): Promise<ActionResult<{ ok: true }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("scheduling"); if (__gate) return __gate; }
   try {
-    const gate = await require("edit", "financials");
+    const gate = await require("editCost", "projects");
     if (!gate.ok) return gate;
     const res = await unconvertBooking({ assignmentId, actorId: gate.actorId });
     if (!res.ok) return { ok: false, error: res.error };

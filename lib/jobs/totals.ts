@@ -9,7 +9,7 @@ import { round2 } from "@/lib/quote-helpers";
 
 export interface JobLineItemTotalsInput {
   quantity: number;
-  unit_cost: number;
+  unit_cost: number | null; // PERM-GRANULAR-1 1d — null without projects:viewCost
   unit_price: number;
   discount_pct: number;
 }
@@ -76,7 +76,7 @@ export function computeJobLineItemTotals(
 export interface JobLineVarianceInput {
   line_kind: string; // 'part' | 'labour'
   quantity: number;
-  unit_cost: number;
+  unit_cost: number | null; // PERM-GRANULAR-1 1d — null without projects:viewCost
   unit_price: number;
   discount_pct: number;
   quoted_quantity: number | null;
@@ -151,7 +151,7 @@ export function computeQuotedEstimatedLegs(lines: JobLineVarianceInput[]): {
     lines.map((l) => ({
       kind: l.line_kind,
       qty: l.quantity,
-      unitCost: l.unit_cost,
+      unitCost: Number(l.unit_cost ?? 0),
       unitPrice: l.unit_price,
       discountPct: l.discount_pct,
     }))

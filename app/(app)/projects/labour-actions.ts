@@ -1,6 +1,7 @@
 "use server";
 import { requireModule } from "@/lib/permissions/module-access";
 import { can } from "@/lib/permissions/resolve";
+import { projectCostGates } from "@/lib/permissions/project-cost";
 
 // JC-1 — labour server actions for the project detail view. Reads are
 // RLS-gated (authenticated SELECT). Writes are financial-sensitive, so they
@@ -34,10 +35,12 @@ function fail(err: unknown): { ok: false; error: string } {
   return { ok: false, error: message };
 }
 
-// Financial-sensitive: only roles with `financials` edit (Admin, Accountant).
+// PERM-GRANULAR-1 1d — labour entries are project cost: writing one needs
+// projects:editCost (and viewCost). Was financials:edit. The database refuses the
+// write otherwise.
 async function requireFinancials(): Promise<string | null> {
   const me = await getCurrentProfile();
-  if (!me || !(await can("financials", "edit"))) {
+  if (!me || !(await projectCostGates()).canEditCost) {
     return "You don't have permission to edit labour.";
   }
   return null;
@@ -57,7 +60,10 @@ async function requireProjectsView(): Promise<string | null> {
 
 export interface ProjectLabour {
   entries: Record<string, LabourEntryView[]>;
-  totals: Record<string, number>;
+  /** null without projects:viewCost — not {} (which a view would show as $0). */
+  totals: Record<string, number> | null;
+  canSeeCost: boolean;
+  canEditCost: boolean;
 }
 
 /** Entries (grouped by cost center) + per-cost-center totals in one round. */
@@ -68,11 +74,15 @@ export async function listLabourForProjectAction(
   try {
     const denied = await requireProjectsView();
     if (denied) return { ok: false, error: denied };
-    const [entries, totals] = await Promise.all([
+    const [entries, totals, gates] = await Promise.all([
       listLabourEntriesForProject(projectId),
       sumLabourCostByCostCenter(projectId),
+      projectCostGates(),
     ]);
-    return { ok: true, data: { entries, totals } };
+    return {
+      ok: true,
+      data: { entries, totals: gates.canSeeCost ? totals : null, ...gates },
+    };
   } catch (e) {
     return fail(e);
   }

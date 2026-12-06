@@ -11,6 +11,10 @@ import { can } from "@/lib/permissions/resolve";
 //     shape cost analysis; managing the taxonomy is a finance-admin action.
 //   • The cost BREAKDOWN and margin SNAPSHOTS expose actual cost/margin, so they
 //     gate financials:edit — the same tier as the rollup's cost legs.
+//   • PERM-GRANULAR-1 1d — reading cost analysis (breakdown, consumption,
+//     snapshots) is projects:viewCost; taking / deleting a snapshot is
+//     projects:editCost (the database enforces both). Cost-code mutations keep
+//     financials:edit — a code is a category, not a cost.
 //   • Taking / deleting a snapshot is a financials:edit mutation.
 
 import { revalidatePath } from "next/cache";
@@ -55,6 +59,10 @@ async function require(
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
   if (!(await can(resource, action))) {
+    return { ok: false, error: "You don't have permission to do that." };
+  }
+  // PERM-GRANULAR-1 1d — changing cost needs seeing it too (no blind edits).
+  if (action === "editCost" && !(await can(resource, "viewCost"))) {
     return { ok: false, error: "You don't have permission to do that." };
   }
   return { ok: true, actorId: me.id };
@@ -147,7 +155,7 @@ export async function getCostBreakdownByCodeAction(scope: {
 }): Promise<ActionResult<CostCodeBreakdown>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "viewCost");
     if (!gate.ok) return gate;
     return { ok: true, data: await getCostBreakdownByCode(scope) };
   } catch (e) {
@@ -163,7 +171,7 @@ export async function getJobConsumptionReconciliationAction(
 ): Promise<ActionResult<JobConsumptionReconciliation>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "viewCost");
     if (!gate.ok) return gate;
     return { ok: true, data: await getJobConsumptionReconciliation(jobId) };
   } catch (e) {
@@ -180,7 +188,7 @@ export async function takeSnapshotAction(input: {
 }): Promise<ActionResult<{ id: string }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "editCost");
     if (!gate.ok) return gate;
     const row = await takeSnapshot({ ...input, actorId: gate.actorId });
     revalidatePath(`/projects/${input.projectId}`);
@@ -196,7 +204,7 @@ export async function listSnapshotsAction(scope: {
 }): Promise<ActionResult<DbMarginSnapshot[]>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "viewCost");
     if (!gate.ok) return gate;
     return { ok: true, data: await listSnapshots(scope) };
   } catch (e) {
@@ -210,7 +218,7 @@ export async function getSnapshotTrendAction(scope: {
 }): Promise<ActionResult<SnapshotTrendPoint[]>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "viewCost");
     if (!gate.ok) return gate;
     return { ok: true, data: await getSnapshotTrend(scope) };
   } catch (e) {
@@ -224,7 +232,7 @@ export async function deleteSnapshotAction(
 ): Promise<ActionResult<{ removed: boolean }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("projects"); if (__gate) return __gate; }
   try {
-    const gate = await require("financials", "edit");
+    const gate = await require("projects", "editCost");
     if (!gate.ok) return gate;
     const removed = await deleteSnapshot(id);
     revalidatePath(`/projects/${projectId}`);

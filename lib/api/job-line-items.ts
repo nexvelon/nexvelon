@@ -4,8 +4,22 @@ import "server-only";
 // actions layer owns permission gates. The quoted_* snapshot is write-once
 // (§2.2): it's set only by copyQuoteSectionsToJob at conversion and is NEVER
 // touched by updateLineItem (which defensively strips any quoted_* keys).
+//
+// PERM-GRANULAR-1 1d (migration 0152) — unit_cost / quoted_unit_cost are not
+// readable by signed-in users: rows are read with LINE_ITEM_COLUMNS and the cost is
+// merged through the gated nx_line_item_costs (null without projects:viewCost). A
+// cost is written only by a projects:editCost holder; for anyone else updateLineItem
+// leaves the stored cost alone and a manual add stores 0 ("not entered"). Server-side
+// copies whose cost comes from a record, not the caller (quote conversion, clone),
+// insert through the service role when the caller can't set cost themselves.
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  LINE_ITEM_COLUMNS,
+  projectCostGates,
+  withLineItemCosts,
+} from "@/lib/permissions/project-cost";
 import { getQuoteById } from "@/lib/api/quotes";
 import { round2 } from "@/lib/quote-helpers";
 import { lineSellTotal } from "@/lib/jobs/totals";
@@ -128,12 +142,12 @@ export async function listLineItemsForJob(
   const supabase = await db();
   const { data, error } = await supabase
     .from("job_line_items")
-    .select("*")
+    .select(LINE_ITEM_COLUMNS)
     .eq("job_id", jobId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw new Error(`listLineItemsForJob: ${error.message}`);
-  return (data ?? []) as DbJobLineItem[];
+  return (await withLineItemCosts((data ?? []) as unknown as { id: string }[], supabase)) as unknown as DbJobLineItem[];
 }
 
 export async function listLineItemsForCostCenter(
@@ -142,12 +156,12 @@ export async function listLineItemsForCostCenter(
   const supabase = await db();
   const { data, error } = await supabase
     .from("job_line_items")
-    .select("*")
+    .select(LINE_ITEM_COLUMNS)
     .eq("cost_center_id", costCenterId)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: true });
   if (error) throw new Error(`listLineItemsForCostCenter: ${error.message}`);
-  return (data ?? []) as DbJobLineItem[];
+  return (await withLineItemCosts((data ?? []) as unknown as { id: string }[], supabase)) as unknown as DbJobLineItem[];
 }
 
 export async function getLineItemById(
@@ -156,11 +170,13 @@ export async function getLineItemById(
   const supabase = await db();
   const { data, error } = await supabase
     .from("job_line_items")
-    .select("*")
+    .select(LINE_ITEM_COLUMNS)
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(`getLineItemById: ${error.message}`);
-  return (data as DbJobLineItem | null) ?? null;
+  if (!data) return null;
+  const [row] = await withLineItemCosts([data as unknown as { id: string }], supabase);
+  return row as unknown as DbJobLineItem;
 }
 
 // ── Writes ───────────────────────────────────────────────────────────────────
@@ -200,12 +216,19 @@ export interface CreateLineItemInput {
 
 // A manual add — no quoted_* snapshot (this line didn't come from a quote).
 export async function createLineItem(
-  input: CreateLineItemInput
+  input: CreateLineItemInput,
+  /** Internal: the cost comes from a stored record (clone), not from the caller. */
+  opts: { costFromRecord?: boolean } = {}
 ): Promise<DbJobLineItem> {
   const supabase = await db();
+  const { canEditCost } = await projectCostGates();
+  // Without editCost a caller can't set a cost; a record-derived copy may carry one,
+  // written through the service role (the trigger only checks signed-in callers).
+  const writer = canEditCost || !opts.costFromRecord ? supabase : createAdminClient();
+  const unitCost = canEditCost || opts.costFromRecord ? input.unitCost : 0;
   const sortOrder =
     input.sortOrder ?? (await nextSortOrder(supabase, input.jobId));
-  const { data, error } = await supabase
+  const { data, error } = await writer
     .from("job_line_items")
     .insert({
       job_id: input.jobId,
@@ -215,7 +238,7 @@ export async function createLineItem(
       description: input.description,
       category: input.category,
       quantity: input.quantity,
-      unit_cost: input.unitCost,
+      unit_cost: unitCost,
       unit_price: input.unitPrice,
       discount_pct: input.discountPct,
       taxable: input.taxable,
@@ -225,7 +248,7 @@ export async function createLineItem(
       created_by: input.actorId,
       updated_by: input.actorId,
     })
-    .select("*")
+    .select(LINE_ITEM_COLUMNS)
     .single();
   if (error) throw new Error(`createLineItem: ${error.message}`);
   await syncBestEffort({
@@ -233,7 +256,8 @@ export async function createLineItem(
     costCenterIds: [input.costCenterId],
     actorId: input.actorId,
   });
-  return data as DbJobLineItem;
+  const [row] = await withLineItemCosts([data as unknown as { id: string }], supabase);
+  return row as unknown as DbJobLineItem;
 }
 
 export interface UpdateLineItemPatch {
@@ -241,7 +265,7 @@ export interface UpdateLineItemPatch {
   description?: string;
   category?: string | null;
   quantity?: number;
-  unitCost?: number;
+  unitCost?: number | null;
   unitPrice?: number;
   discountPct?: number;
   taxable?: boolean;
@@ -282,7 +306,11 @@ export async function updateLineItem(input: {
   actorId: string | null;
 }): Promise<void> {
   const row: Record<string, unknown> = {};
+  // Restore-on-save: without projects:editCost the stored cost is left as it is (a
+  // redacted editor's form carries null there), never overwritten.
+  const { canEditCost } = await projectCostGates();
   for (const key of Object.keys(input.patch) as (keyof UpdateLineItemPatch)[]) {
+    if (key === "unitCost" && (!canEditCost || input.patch.unitCost == null)) continue;
     const col = PATCH_COLUMN[key];
     if (col) row[col] = input.patch[key];
   }
@@ -353,8 +381,16 @@ export async function cloneLineItem(
   id: string,
   actorId: string | null
 ): Promise<DbJobLineItem> {
+  // Visible to the caller (their own read) — then the stored cost, read server-side
+  // so a clone keeps it even when the caller can't see it.
   const src = await getLineItemById(id);
   if (!src) throw new Error("cloneLineItem: source not found");
+  let unitCost = src.unit_cost;
+  if (unitCost == null) {
+    const { data: c } = await createAdminClient()
+      .from("job_line_items").select("unit_cost").eq("id", id).maybeSingle();
+    unitCost = Number((c as { unit_cost: number } | null)?.unit_cost ?? 0);
+  }
   return createLineItem({
     jobId: src.job_id,
     costCenterId: src.cost_center_id,
@@ -363,13 +399,13 @@ export async function cloneLineItem(
     description: src.description,
     category: src.category,
     quantity: src.quantity,
-    unitCost: src.unit_cost,
+    unitCost,
     unitPrice: src.unit_price,
     discountPct: src.discount_pct,
     taxable: src.taxable,
     sortOrder: src.sort_order + 1,
     actorId,
-  });
+  }, { costFromRecord: true });
 }
 
 // ── Convert-time copy ────────────────────────────────────────────────────────
@@ -441,7 +477,12 @@ export async function copyQuoteSectionsToJob(input: {
   });
 
   if (rows.length === 0) return { inserted: 0 };
-  const { error } = await supabase.from("job_line_items").insert(rows);
+  // The cost is copied from the quote re-read above, not sent by the caller, so a
+  // converter without projects:editCost still gets the quote's costs — written
+  // through the service role, which the cost trigger doesn't check.
+  const { canEditCost } = await projectCostGates();
+  const writer = canEditCost ? supabase : createAdminClient();
+  const { error } = await writer.from("job_line_items").insert(rows);
   if (error) throw new Error(`copyQuoteSectionsToJob/insert: ${error.message}`);
   await syncBestEffort({
     jobId: input.jobId,

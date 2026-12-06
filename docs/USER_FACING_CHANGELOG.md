@@ -116,6 +116,27 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — project costs have their own switches (PERM-GRANULAR-1, 1d)
+
+- Project cost now has two switches in Users & Permissions, settable per role and per
+  person: **Projects → viewCost** (see cost) and the new **editCost** column (change cost).
+  - Admin and Accountant see and change project cost.
+  - Project Managers see it but can't change it until you grant them `editCost`.
+  - Everyone else sees no cost.
+- "Project cost" means: line items' unit cost (and quoted cost), labour rates and
+  amounts, techs' default cost rates, margin snapshots, and the cost side of the project
+  cost rollup, WIP and the performance board.
+- Without `viewCost` these show as "—" (never $0), and can't be read around the app
+  either. Selling prices, contract values and labour hours are unchanged.
+- Without `editCost` a line item's unit-cost field is read-only. Logging, editing or
+  deleting labour, converting a completed booking to labour, and taking or deleting a
+  margin snapshot also need it.
+- Project Managers now see project cost totals (rollup, WIP, performance board) that only
+  Admin and Accountant saw before.
+- Converting a quote to a project still copies the quote's costs onto the job, whoever
+  converts it. Cloning a line keeps its cost.
+- Techs (Settings → Techs) can only be changed by Admin, as the screen already allowed.
+
 ### Security — switching a module off now really hides it (PERM-GRANULAR-1, module gate)
 
 - When a role or one person has a module switched off (Quotes, Projects, Invoices &

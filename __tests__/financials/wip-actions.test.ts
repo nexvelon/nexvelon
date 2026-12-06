@@ -56,8 +56,9 @@ describe("getJobWipAction — gate + redaction", () => {
     }
   });
 
-  it("financials:VIEW-only (ProjectManager) gets the billing side but cost legs NULLED", async () => {
-    setRole("ProjectManager");
+  // PERM-GRANULAR-1 1d — the cost side is projects:viewCost (PMs now hold it).
+  it("no projects:viewCost (ViewOnly) gets the billing side but cost legs NULLED", async () => {
+    setRole("ViewOnly");
     const res = await getJobWipAction("j1");
     expect(res.ok).toBe(true);
     if (res.ok) {
@@ -86,8 +87,8 @@ describe("getJobWipAction — gate + redaction", () => {
 });
 
 describe("portfolio + CSV require financials:edit", () => {
-  it("reject a financials:view-only role (ProjectManager)", async () => {
-    setRole("ProjectManager");
+  it("reject a role without projects:viewCost (ViewOnly)", async () => {
+    setRole("ViewOnly");
     expect((await getWipPortfolioAction()).ok).toBe(false);
     expect((await exportWipCsvAction()).ok).toBe(false);
     expect(h.getWipPortfolio).not.toHaveBeenCalled();

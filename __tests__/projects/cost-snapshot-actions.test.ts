@@ -71,8 +71,8 @@ describe("cost/margin surfaces require financials:edit", () => {
   ];
   const FNS = [h.createCostCode, h.getCostBreakdownByCode, h.takeSnapshot, h.listSnapshots];
 
-  it("reject a financials:view-only role (ProjectManager) without hitting the API", async () => {
-    setRole("ProjectManager");
+  it("reject a role without projects:viewCost (ViewOnly) without hitting the API", async () => {
+    setRole("ViewOnly");
     for (const call of CALLS) {
       const res = await call();
       expect(res.ok).toBe(false);
@@ -81,7 +81,18 @@ describe("cost/margin surfaces require financials:edit", () => {
     for (const fn of FNS) expect(fn).not.toHaveBeenCalled();
   });
 
-  it("pass for Accountant and Admin (financials:edit)", async () => {
+  // PERM-GRANULAR-1 1d — Jay: PMs see project cost but don't change it.
+  it("ProjectManager (projects:viewCost only) reads cost but can't take a snapshot or edit codes", async () => {
+    setRole("ProjectManager");
+    expect((await getCostBreakdownByCodeAction({ jobId: "job1" })).ok).toBe(true);
+    expect((await listSnapshotsAction({ jobId: "job1" })).ok).toBe(true);
+    expect((await takeSnapshotAction({ projectId: "p1", jobId: "job1", reason: "manual" })).ok).toBe(false);
+    expect((await createCostCodeAction({ code: "X", name: "X", category: "other" })).ok).toBe(false);
+    expect(h.takeSnapshot).not.toHaveBeenCalled();
+    expect(h.createCostCode).not.toHaveBeenCalled();
+  });
+
+  it("pass for Accountant and Admin (financials:edit + projects:viewCost/editCost)", async () => {
     for (const role of ["Accountant", "Admin"]) {
       setRole(role);
       for (const call of CALLS) expect((await call()).ok).toBe(true);

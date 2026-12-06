@@ -64,7 +64,8 @@ async function gate(): Promise<
   if (!me || !(await can("projects", "view"))) {
     return { ok: false, error: "You don't have permission to view projects." };
   }
-  return { ok: true, canSeeFinancials: (await can("financials", "edit")) };
+  // PERM-GRANULAR-1 1d — project cost is projects:viewCost (was financials:edit).
+  return { ok: true, canSeeFinancials: (await can("projects", "viewCost")) };
 }
 
 export async function getProjectPerformanceBoardAction(

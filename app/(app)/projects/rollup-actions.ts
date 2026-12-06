@@ -40,14 +40,13 @@ export async function getProjectCostRollupAction(
   try {
     const me = await getCurrentProfile();
     // PROJ2-3 — must be a project viewer to read the rollup at all. The
-    // financials redaction below (canSeeFinancials via financials:edit) is a
+    // financials redaction below (canSeeFinancials via projects:viewCost —
+    // PERM-GRANULAR-1 1d; was financials:edit) is a
     // SECOND gate on top, not a replacement.
     if (!me || !(await can("projects", "view"))) {
       return { ok: false, error: "You don't have permission to view projects." };
     }
-    const canSeeFinancials = (await can("financials",
-      "edit"
-    ));
+    const canSeeFinancials = (await can("projects", "viewCost"));
     const rollup = await getProjectCostRollup(projectId);
     if (!canSeeFinancials) redactRollup(rollup);
 
@@ -109,9 +108,7 @@ export async function getJobRollupAction(
     const job = await getJobById(jobId);
     if (!job) return { ok: false, error: "Job not found." };
 
-    const canSeeFinancials = (await can("financials",
-      "edit"
-    ));
+    const canSeeFinancials = (await can("projects", "viewCost"));
     const full = await getProjectCostRollup(job.project_id);
     if (!canSeeFinancials) redactRollup(full);
     const entry = full.byJob.find((j) => j.job_id === jobId);
