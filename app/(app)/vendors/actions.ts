@@ -64,6 +64,19 @@ function validateVendorPayload(
 
 /** Read helper for the client view to refresh after a mutation (no gate).
  *  Credential-stripped (VendorRead) — never carries the account number. */
+// PERM-GRANULAR-1 Step 2.4 — changing a vendor's bank account number came with
+// inventory:create / edit, while SEEING it is financials:view (SEC-2 reveal). Changing it
+// is now its own switch, vendors:manage ("change vendor banking"), granted by migration
+// 0157 to exactly the roles that could change it before (ProjectManager, Warehouse;
+// Admin holds every cell). Without it the stored number is kept.
+async function stripBankingUnlessAllowed<T extends { account_number?: string | null }>(payload: T): Promise<T> {
+  if (!("account_number" in payload)) return payload;
+  if (await can("vendors", "manage")) return payload;
+  const next = { ...payload };
+  delete next.account_number;
+  return next;
+}
+
 export async function listVendorsAction(): Promise<ActionResult<VendorRead[]>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("vendors"); if (__gate) return __gate; }
   try {
@@ -83,7 +96,7 @@ export async function createVendorAction(
     const invalid = validateVendorPayload(payload);
     if (invalid) return invalid;
 
-    const row = await createVendor(payload);
+    const row = await createVendor(await stripBankingUnlessAllowed(payload));
     await logActivity("vendor", row.id, "create", {});
     revalidatePath("/vendors");
     return { ok: true, data: { id: row.id } };
@@ -106,6 +119,7 @@ export async function updateVendorAction(
     const before = await getVendorById(id);
     if (!before) return { ok: false, error: "Vendor not found" };
 
+    payload = await stripBankingUnlessAllowed(payload);
     const row = await updateVendor(id, payload);
 
     // SEC-2 — NEVER let the plaintext account number reach the activity log.

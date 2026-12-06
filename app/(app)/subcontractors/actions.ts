@@ -116,6 +116,21 @@ function validate(
   return null;
 }
 
+// PERM-GRANULAR-1 Step 2.4 — a subcontractor's default labour rate had no switch of its
+// own: anyone who could see subcontractors saw it, and anyone who could create / edit
+// one could change it. Seeing it is now subcontractors:viewCost; changing it is
+// subcontractors:editCost (+viewCost). Migration 0157 grants them to exactly the roles
+// that could see / change it before, so nothing changes until Jay turns one off.
+// Without viewCost the rate is null on the wire (never 0, §2.8); without editCost a
+// save keeps the stored rate.
+async function subRateGates(): Promise<{ canSeeRate: boolean; canEditRate: boolean }> {
+  const [view, edit] = await Promise.all([can("subcontractors", "viewCost"), can("subcontractors", "editCost")]);
+  return { canSeeRate: view, canEditRate: view && edit };
+}
+function hideRate<T extends { default_labour_rate?: number | null }>(row: T): T {
+  return { ...row, default_labour_rate: null };
+}
+
 // ─── Reads (view) ────────────────────────────────────────────────────────────
 
 export async function listSubcontractorsAction(
@@ -124,11 +139,12 @@ export async function listSubcontractorsAction(
   try {
     const gate = await require("view");
     if (!gate.ok) return gate;
-    const [rows, trades] = await Promise.all([
+    const [rows, trades, { canSeeRate }] = await Promise.all([
       listSubcontractors(filters),
       listSubcontractorTrades(),
+      subRateGates(),
     ]);
-    return { ok: true, data: { rows, trades } };
+    return { ok: true, data: { rows: canSeeRate ? rows : rows.map(hideRate), trades } };
   } catch (e) {
     return fail(e);
   }
@@ -141,7 +157,8 @@ export async function getSubcontractorAction(
     const gate = await require("view");
     if (!gate.ok) return gate;
     if (!id) return { ok: false, error: "No subcontractor specified." };
-    return { ok: true, data: await getSubcontractorById(id) };
+    const [sub, { canSeeRate }] = await Promise.all([getSubcontractorById(id), subRateGates()]);
+    return { ok: true, data: sub && !canSeeRate ? hideRate(sub) : sub };
   } catch (e) {
     return fail(e);
   }
@@ -174,7 +191,11 @@ export async function createSubcontractorAction(
     if (!gate.ok) return gate;
     const invalid = validate(payload);
     if (invalid) return invalid;
-    const row = await createSubcontractor(payload, gate.actorId);
+    const { canEditRate } = await subRateGates();
+    const row = await createSubcontractor(
+      canEditRate ? payload : { ...payload, default_labour_rate: null },
+      gate.actorId
+    );
     // AUD-2B — top-level entity; its own timeline (no parent rollup).
     await logActivity("subcontractor", row.id, "create", {}, {
       entityLabel: row.name,
@@ -198,6 +219,14 @@ export async function updateSubcontractorAction(
 
     const before = await getSubcontractorById(id);
     if (!before) return { ok: false, error: "Subcontractor not found." };
+
+    // Restore-on-save: without subcontractors:editCost the stored rate is kept (the
+    // redacted form sends null).
+    const { canEditRate } = await subRateGates();
+    if (!canEditRate && "default_labour_rate" in patch) {
+      patch = { ...patch };
+      delete patch.default_labour_rate;
+    }
 
     // Empty-diff no-op (§2.8): skip the write when nothing actually changed.
     const changed = Object.entries(patch).some(([k, v]) => {
