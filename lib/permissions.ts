@@ -170,6 +170,12 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "inventory", action: "viewCost" },
     // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit.
     { resource: "inventory", action: "editCost" },
+    // PERM-GRANULAR-1 2.4 (0157) — a subcontractor's labour rate (see / change) and
+    // vendor banking changes (vendors:manage), split from subcontractors:view / edit and
+    // inventory:edit.
+    { resource: "subcontractors", action: "viewCost" },
+    { resource: "subcontractors", action: "editCost" },
+    { resource: "vendors", action: "manage" },
     { resource: "scheduling", action: "viewAll" },
     { resource: "clients", action: "edit" },
     // PERM-GRANULAR-1 1d (Jay, 0153) — no projects:viewCost by default. Granted later
@@ -185,6 +191,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "clients", action: "view" },
     // SUB-1 — read-only on the subcontractor roster (Technician has no viewAll).
     { resource: "subcontractors", action: "view" },
+    // PERM-GRANULAR-1 2.4 (0157) — the labour rate, visible with the roster until now.
+    { resource: "subcontractors", action: "viewCost" },
     // NAV-1 — the modules a Technician reached before through projects/inventory.
     { resource: "devices", action: "view" },
     { resource: "vendors", action: "view" },
@@ -218,11 +226,15 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     // PERM-GRANULAR-1 Step 2 (0154) — seeing P&L / margin / HST / T5018 split from
     // financials:edit, which is now for changes only.
     { resource: "financials", action: "viewCost" },
+    // PERM-GRANULAR-1 2.4 (0157) — the subcontractor labour rate, visible until now.
+    { resource: "subcontractors", action: "viewCost" },
   ],
 
-  ViewOnly: viewAll().filter(
-    (p) => p.resource !== "users" && p.resource !== "settings"
-  ),
+  ViewOnly: [
+    ...viewAll().filter((p) => p.resource !== "users" && p.resource !== "settings"),
+    // PERM-GRANULAR-1 2.4 (0157) — the subcontractor labour rate, visible until now.
+    { resource: "subcontractors", action: "viewCost" },
+  ],
 
   // DES-1 — Warehouse: the ViewOnly view-everything baseline PLUS inventory
   // management (create/edit + cost visibility, since receiving/valuation needs
@@ -233,6 +245,10 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "inventory", action: "viewCost" },
     // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit/create.
     { resource: "inventory", action: "editCost" },
+    // PERM-GRANULAR-1 2.4 (0157) — the subcontractor labour rate (visible until now) and
+    // vendor banking changes (through inventory:create/edit until now).
+    { resource: "subcontractors", action: "viewCost" },
+    { resource: "vendors", action: "manage" },
   ],
 };
 

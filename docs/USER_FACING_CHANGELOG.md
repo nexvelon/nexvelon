@@ -116,6 +116,21 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Permissions — subcontractor rates and vendor banking have their own switches (PERM-GRANULAR-1, Step 2.4)
+
+- **Subcontractor labour rate:**
+  - Seeing a subcontractor's default labour rate needs **Subcontractors → viewCost**;
+    without it the rate shows as "—".
+  - Changing the rate needs **Subcontractors → editCost**; without it a save keeps the
+    stored rate.
+  - Before, anyone who could see subcontractors saw the rate, and anyone who could edit
+    one changed it.
+- **Vendor banking:** changing a vendor's bank account number needs **Vendors → manage**.
+  Before, it came with inventory create / edit. Seeing it still needs Financials → view.
+- Everyone keeps what they had. The rate is visible to Accountant, Project Manager,
+  Technician, View Only and Warehouse; Project Managers can change it; Project Managers
+  and Warehouse can change vendor banking. Turn any of these off per role or per person.
+
 ### Permissions — changing quote cost has its own switch (PERM-GRANULAR-1, Step 2.3)
 
 - Changing a quote line's cost or margin now needs **Quotes → editCost** (plus Quotes →

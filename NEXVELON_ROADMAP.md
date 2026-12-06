@@ -358,6 +358,9 @@ Each line is scoped to a single Claude Code paste.
         - **Open, needs Jay's decision:** a brand-new non-product quote line from someone
           who can't see cost (Sales Rep) still keeps the cost the builder sent. Today that
           is a hidden default; there is no catalog cost to take instead.
+      - **2.4 (migration 0157):** subcontractor labour rate is `subcontractors:viewCost` /
+        `editCost`; vendor banking changes are `vendors:manage`. Each went to exactly the
+        roles that held it before: matrix 329 → 337, audit 135 → 143.
       - Still to split:
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote
