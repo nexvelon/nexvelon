@@ -336,6 +336,20 @@ Each line is scoped to a single Claude Code paste.
         seven people, including PM granted only viewCost (reads, can't change), PM granted
         both, and a per-person deny.
       - That also gives the project-financials switch: `projects:viewCost` is it.
+    - **Step 2 in progress — view and edit always separate (Jay, 2026-12-05):**
+      - **2.1 (migration 0154):** financial reads moved off `financials:edit`, which is now
+        for changes only:
+        - P&L, margin, profitability, business snapshot, HST / ITC, T5018 and payment totals
+          now need `financials:viewCost`;
+        - project summaries, project P&L and WIP now need `projects:viewCost`.
+
+        Accountant +financials:viewCost; matrix 325 → 326, audit 131 → 132. Nobody gains or
+        loses anything.
+      - Still to split: quote cost/margin edits (`quotes:editCost`); inventory and PO cost
+        edits (`inventory:editCost`, which also fixes a blank-overwrite of product cost);
+        subcontractor labour rate (no view cell today); vendor banking writes (via
+        `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote
+        margin, deposits, holdback and bills.
     - **Next (needs Jay's go-ahead):**
       - Steps 2–3 of the brief: split the bundled actions, and set up Warehouse and
         Accountant.

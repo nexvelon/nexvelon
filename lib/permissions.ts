@@ -210,6 +210,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     // PERM-GRANULAR-1 1d (Jay, 0153) — Accountants SEE project cost; changing it
     // (projects:editCost) is Admin only until granted.
     { resource: "projects", action: "viewCost" },
+    // PERM-GRANULAR-1 Step 2 (0154) — seeing P&L / margin / HST / T5018 split from
+    // financials:edit, which is now for changes only.
+    { resource: "financials", action: "viewCost" },
   ],
 
   ViewOnly: viewAll().filter(

@@ -76,7 +76,11 @@ const OPEN_QUOTE_STATUSES = new Set(["Draft", "Sent"]);
 
 export interface DashboardTiers {
   financialView: boolean; // revenue, cash, AR, AP, deposits
-  financialEdit: boolean; // WIP, HST net, blended margin (cost-side)
+  /** HST net, blended margin (cost-side) — financials:viewCost (PERM-GRANULAR-1 Step 2;
+   *  the field keeps its old name). Also WIP when projectCost isn't given. */
+  financialEdit: boolean;
+  /** WIP — project cost, projects:viewCost. Defaults to financialEdit. */
+  projectCost?: boolean;
   projects: boolean; // active projects + contract value
   quotes: boolean; // open quotes + value
 }
@@ -101,9 +105,10 @@ export interface DashboardKpis {
     compare: { revenue: number; cash_collected: number } | null;
   } | null;
   financial_edit: {
-    wip_net: number; // getWipPortfolio().totals.net — snapshot
-    wip_overbilled: number;
-    wip_underbilled: number;
+    // null without projects:viewCost (never 0, §2.8)
+    wip_net: number | null; // getWipPortfolio().totals.net — snapshot
+    wip_overbilled: number | null;
+    wip_underbilled: number | null;
     hst_net_total: number; // getHstNetPosition(range).totals.net — range-aware
     hst_by_opco: { opco: string; net: number }[];
     blended_margin_pct: number | null; // ΣGP/Σrevenue; null when NO revenue
@@ -170,7 +175,7 @@ export async function getDashboardKpis(input: {
     tiers.financialView ? getArAgingSummary() : null,
     tiers.financialView ? getApSummary(today) : null,
     tiers.financialView ? getDepositsHeldTotal() : null,
-    tiers.financialEdit ? getWipPortfolio() : null,
+    (tiers.projectCost ?? tiers.financialEdit) ? getWipPortfolio() : null,
     tiers.financialEdit ? getHstNetPosition(finRange) : null,
     tiers.financialEdit ? getPnlPortfolio() : null,
     tiers.projects ? activeProjectsSummary(owner) : null,
@@ -195,13 +200,13 @@ export async function getDashboardKpis(input: {
       : null;
 
   let financial_edit: DashboardKpis["financial_edit"] = null;
-  if (wip && hst && pnl) {
+  if (hst && pnl) {
     const totalRevenue = round2(pnl.reduce((s, r) => s + Number(r.revenue ?? 0), 0));
     const totalGp = round2(pnl.reduce((s, r) => s + Number(r.gross_profit ?? 0), 0));
     financial_edit = {
-      wip_net: wip.totals.net,
-      wip_overbilled: wip.totals.overbilled,
-      wip_underbilled: wip.totals.underbilled,
+      wip_net: wip ? wip.totals.net : null,
+      wip_overbilled: wip ? wip.totals.overbilled : null,
+      wip_underbilled: wip ? wip.totals.underbilled : null,
       hst_net_total: hst.totals.net,
       hst_by_opco: hst.byOpco.map((o) => ({ opco: o.opco, net: o.net })),
       blended_margin_pct: totalRevenue > 0 ? round2((totalGp / totalRevenue) * 100) : null,

@@ -8,12 +8,12 @@ import { grantedMatrixRows, buildGrantedMatrix, matrixHasPermission } from "@/li
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 
 describe("grantedMatrixRows", () => {
-  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost)", () => {
+  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost)", () => {
     const rows = grantedMatrixRows();
-    expect(rows).toHaveLength(325);
+    expect(rows).toHaveLength(326);
     // No duplicate (role,resource,action) — the DB PK requires uniqueness.
     const keys = new Set(rows.map((r) => `${r.role}:${r.resource}:${r.action}`));
-    expect(keys.size).toBe(325);
+    expect(keys.size).toBe(326);
   });
 
   it("Admin = full() = every resource × every action (216 rows)", () => {

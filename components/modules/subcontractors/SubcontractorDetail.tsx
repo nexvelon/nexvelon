@@ -74,7 +74,7 @@ export function SubcontractorDetail({ id }: { id: string }) {
   const [compliance, setCompliance] = useState<ComplianceSummary | null>(null);
   // SUB-7 (6c) — has this sub received payments? Only fetched when the BN is
   // missing (the nudge condition) and the caller can see AP payment data.
-  const canSeePayments = hasPermission(role, "financials", "edit");
+  const canSeePayments = hasPermission(role, "financials", "viewCost"); // PERM-GRANULAR-1 Step 2
   const [hasPayments, setHasPayments] = useState(false);
 
   const load = () => {

@@ -41,19 +41,19 @@ const SECTIONS: { section: string; reports: Report[] }[] = [
   {
     section: "Overview",
     reports: [
-      { title: "Business snapshot", desc: "Run-rate, margin, backlog, position — not a valuation.", icon: Gauge, href: "/reports/business-snapshot", gate: { resource: "financials", action: "edit" } },
+      { title: "Business snapshot", desc: "Run-rate, margin, backlog, position — not a valuation.", icon: Gauge, href: "/reports/business-snapshot", gate: { resource: "financials", action: "viewCost" } },
     ],
   },
   {
     section: "Financial",
     reports: [
-      { title: "Work-in-progress (WIP)", desc: "Over/under-billing across active projects.", icon: FileBarChart, href: "/reports/wip", gate: { resource: "financials", action: "edit" } },
-      { title: "P&L by company", desc: "Per-company profit & loss, project-to-date.", icon: BarChart3, href: "/reports/pnl-by-company", gate: { resource: "financials", action: "edit" } },
-      { title: "Margin analysis", desc: "Quoted vs actual margin by project.", icon: TrendingUp, href: "/reports/margin", gate: { resource: "financials", action: "edit" } },
-      { title: "Profitability ranking", desc: "Projects ranked by gross profit.", icon: BarChart3, href: "/reports/profitability", gate: { resource: "financials", action: "edit" } },
+      { title: "Work-in-progress (WIP)", desc: "Over/under-billing across active projects.", icon: FileBarChart, href: "/reports/wip", gate: { resource: "projects", action: "viewCost" } },
+      { title: "P&L by company", desc: "Per-company profit & loss, project-to-date.", icon: BarChart3, href: "/reports/pnl-by-company", gate: { resource: "financials", action: "viewCost" } },
+      { title: "Margin analysis", desc: "Quoted vs actual margin by project.", icon: TrendingUp, href: "/reports/margin", gate: { resource: "financials", action: "viewCost" } },
+      { title: "Profitability ranking", desc: "Projects ranked by gross profit.", icon: BarChart3, href: "/reports/profitability", gate: { resource: "financials", action: "viewCost" } },
       { title: "AR aging", desc: "Receivables by client and age bucket.", icon: Wallet, href: "/reports/ar-aging", gate: { resource: "financials", action: "view" } },
       { title: "AP aging", desc: "Payables by vendor and age bucket.", icon: Receipt, href: "/reports/ap-aging", gate: { resource: "financials", action: "view" } },
-      { title: "HST net position", desc: "HST collected vs ITCs, per company.", icon: Receipt, href: "/reports/hst", gate: { resource: "financials", action: "edit" } },
+      { title: "HST net position", desc: "HST collected vs ITCs, per company.", icon: Receipt, href: "/reports/hst", gate: { resource: "financials", action: "viewCost" } },
     ],
   },
   {
@@ -68,7 +68,7 @@ const SECTIONS: { section: string; reports: Report[] }[] = [
   {
     section: "Compliance",
     reports: [
-      { title: "T5018 contractors", desc: "Annual contractor payment report.", icon: ShieldCheck, href: "/reports/t5018", gate: { resource: "financials", action: "edit" } },
+      { title: "T5018 contractors", desc: "Annual contractor payment report.", icon: ShieldCheck, href: "/reports/t5018", gate: { resource: "financials", action: "viewCost" } },
     ],
   },
 ];

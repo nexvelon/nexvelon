@@ -120,8 +120,8 @@ describe("polarity per metric (Step 5)", () => {
     expect(byKey.deposits_held.polarity).toBe("normal");
     expect(byKey.wip_net.polarity).toBe("normal");
   });
-  it("WIP metrics require financials:edit; AR/AP/deposits require financials:view", () => {
-    expect(byKey.wip_net.gate).toEqual({ resource: "financials", action: "edit" });
+  it("WIP metrics require projects:viewCost (PERM-GRANULAR-1 Step 2); AR/AP/deposits require financials:view", () => {
+    expect(byKey.wip_net.gate).toEqual({ resource: "projects", action: "viewCost" });
     expect(byKey.ar_outstanding.gate).toEqual({ resource: "financials", action: "view" });
   });
 });

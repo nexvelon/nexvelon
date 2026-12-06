@@ -23,7 +23,8 @@ function fail(e: unknown): { ok: false; error: string } {
 async function requireFinancialsEdit(): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await getCurrentProfile();
   if (!me) return { ok: false, error: "You're not signed in." };
-  if (!(await can("financials", "edit"))) {
+  // PERM-GRANULAR-1 Step 2 — WIP is project cost: projects:viewCost (was financials:edit).
+  if (!(await can("projects", "viewCost"))) {
     return { ok: false, error: "You don't have permission to view this report." };
   }
   return { ok: true };

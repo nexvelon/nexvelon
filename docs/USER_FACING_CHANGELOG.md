@@ -116,6 +116,19 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Permissions — seeing financial figures is separate from changing them (PERM-GRANULAR-1, Step 2)
+
+- Seeing company P&L, margin, profitability, the business snapshot, HST / ITC, T5018 and
+  yearly subcontractor payment totals now needs **Financials → viewCost**. Before, it
+  needed Financials → edit, the same switch that changes invoices and bills.
+  Financials → edit is now for changes only.
+- Seeing project-level money (the projects table on Financials, project P&L, WIP, and the
+  WIP dashboard tile and its history) now needs **Projects → viewCost**, like the rest of
+  project cost.
+- The same people see the same things as before: Admin and Accountant hold both view
+  switches. You can now let someone see these figures without letting them change
+  anything.
+
 ### Security — project costs have their own switches (PERM-GRANULAR-1, 1d)
 
 - Project cost now has two switches in Users & Permissions, settable per role and per

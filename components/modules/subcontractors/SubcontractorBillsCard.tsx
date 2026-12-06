@@ -39,7 +39,7 @@ export function SubcontractorBillsCard({ subcontractorId }: { subcontractorId: s
   const canView = hasPermission(role, "financials", "view");
   // SUB-7 — the per-sub T5018 figure (payments this/last calendar year) is
   // edit-tier, matching the report itself.
-  const canSeeTotals = hasPermission(role, "financials", "edit");
+  const canSeeTotals = hasPermission(role, "financials", "viewCost"); // PERM-GRANULAR-1 Step 2
   const [rows, setRows] = useState<BillListRow[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [yearTotals, setYearTotals] = useState<{

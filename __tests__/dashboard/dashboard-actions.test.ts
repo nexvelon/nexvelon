@@ -50,7 +50,7 @@ describe("getDashboardKpisAction gating", () => {
   it("Admin gets every tier", async () => {
     h.profile = { id: "u1", role: "Admin", status: "Active" };
     await getDashboardKpisAction({});
-    expect(h.lastTiers).toEqual({ financialView: true, financialEdit: true, projects: true, quotes: true });
+    expect(h.lastTiers).toEqual({ financialView: true, financialEdit: true, projectCost: true, projects: true, quotes: true });
   });
 
   it("Accountant: financial view + edit", async () => {
