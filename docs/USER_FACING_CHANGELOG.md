@@ -116,6 +116,21 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Inventory — manual stock changes need a reason; three named stock switches (PERM-GRANULAR-1, Step 3 addendum)
+
+- Three separate switches, each settable per role and per person:
+  - **Inventory → delete:** delete a part from the catalogue.
+  - **Inventory → adjustStock:** add or remove stock manually (Add stock; Delete unit).
+  - **Inventory → reverseReceipt:** reverse a received PO.
+
+  In Users & Permissions the two new columns apply to Inventory only; other rows show
+  "—". Warehouse holds all three.
+- Adding stock manually, deleting a stock unit and reversing a received PO now require a
+  **reason**. The system records it with who did it and when, and the record can't be
+  edited or deleted afterwards.
+- Every such change is listed under **Stock adjustments** on the part's page and in a
+  new **Stock adjustments** report (Reports → Operational), with who, when and why.
+
 ### Roles — Warehouse and Accountant set up; Sites and stock tasks have their own switches (PERM-GRANULAR-1, Step 3)
 
 - **Sites** has its own view switch (Sites → view), separate from Clients. Everyone who

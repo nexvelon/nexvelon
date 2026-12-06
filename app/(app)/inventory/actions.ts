@@ -3,6 +3,7 @@ import { requireModule, requireAnyModule } from "@/lib/permissions/module-access
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 import { inventoryCostGates, defaultCostOrZero } from "@/lib/permissions/inventory-cost";
+import { checkReason, recordStockAdjustment } from "@/lib/api/stock-adjustments";
 
 // INV-2b — server actions for product catalog CRUD. Mirrors the
 // clients/actions.ts shape: uniform ActionResult so client callers can toast
@@ -494,17 +495,23 @@ export async function importProductsAction(
 // ── Stock units (INV-2d) ───────────────────────────────────────────────────
 
 // PART-DETAIL B2 (item 14): manual stock-add — no PO required, date optional.
-// PERM-GRANULAR-1 Step 3b — its own switch, inventory:manage ("add stock manually"),
-// split from inventory:delete so Jay can turn each task on or off per role / person.
+// PERM-GRANULAR-1 Step 3 addendum — its own switch, inventory:adjustStock ("add or
+// remove stock manually"), and a MANDATORY reason recorded with who and when
+// (stock_adjustments, migration 0159).
 export async function addManualStockAction(
   productId: string,
-  input: AddManualStockInput
+  input: AddManualStockInput & { reason: string }
 ): Promise<ActionResult<{ created: number; id: string }>> {
   try {
     const me = await getCurrentProfile();
-    if (!me || !(await can("inventory", "manage"))) {
+    if (!me || !(await can("inventory", "adjustStock"))) {
       return { ok: false, error: "You don't have permission to add stock manually." };
     }
+    const why = checkReason(input.reason);
+    if (!why.ok) return { ok: false, error: why.error };
+    const { reason: _reason, ...stockInput } = input;
+    void _reason;
+    input = stockInput as typeof input;
     // PERM-GRANULAR-1 2.2 — the lot cost is the caller's only with inventory:editCost.
     const { canEditCost } = await inventoryCostGates();
     const result = await addManualStock(
@@ -513,6 +520,14 @@ export async function addManualStockAction(
     );
     await logActivity("inventory", productId, "update", {
       manual_stock_added: { from: null, to: result.id },
+    });
+    await recordStockAdjustment({
+      kind: "manual_add",
+      productId,
+      productLabel: (await getProductRowById(productId))?.name ?? null,
+      quantity: Number(stockInput.quantity),
+      stockIds: [result.id],
+      reason: why.reason,
     });
     revalidatePath(`/inventory/${productId}`);
     revalidatePath("/inventory");
@@ -524,18 +539,29 @@ export async function addManualStockAction(
 
 // PART-DETAIL B2 (item 15): reverse an entire received PO. Gated admin-level;
 // blocks when any unit has left stock (clear message), never partial-corrupts.
-// PERM-GRANULAR-1 Step 3b — its own switch, purchaseOrders:delete ("reverse a received
-// PO"), split from inventory:delete.
+// PERM-GRANULAR-1 Step 3 addendum — its own switch, inventory:reverseReceipt, and a
+// MANDATORY reason recorded with who and when (stock_adjustments, migration 0159).
 export async function deleteReceivedPurchaseOrderAction(
   poNumber: string,
-  productId: string
+  productId: string,
+  reason: string
 ): Promise<ActionResult<{ deletedRows: number; poNumber: string }>> {
   try {
     const me = await getCurrentProfile();
-    if (!me || !(await can("purchaseOrders", "delete"))) {
+    if (!me || !(await can("inventory", "reverseReceipt"))) {
       return { ok: false, error: "You don't have permission to reverse a received purchase order." };
     }
+    const why = checkReason(reason);
+    if (!why.ok) return { ok: false, error: why.error };
     const result = await deleteReceivedPurchaseOrder(poNumber);
+    await recordStockAdjustment({
+      kind: "receipt_reversal",
+      productId,
+      productLabel: (await getProductRowById(productId))?.name ?? null,
+      quantity: -Number(result.deletedRows),
+      poNumber,
+      reason: why.reason,
+    });
     await logActivity("inventory", productId, "update", {
       receipt_reversed: { from: poNumber, to: null },
     });
@@ -599,13 +625,27 @@ export async function updateStockUnitAction(
   }
 }
 
+// PERM-GRANULAR-1 Step 3 addendum — removing a unit is "remove stock manually":
+// inventory:adjustStock (was inventory:delete, held by the same roles), with a MANDATORY
+// reason recorded with who and when (stock_adjustments, migration 0159).
 export async function deleteStockUnitAction(
   unitId: string,
-  productId: string
+  productId: string,
+  reason: string
 ): Promise<ActionResult<{ id: string }>> {
-  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "delete" }); if (__gate) return __gate; }
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "adjustStock" }); if (__gate) return __gate; }
   try {
+    const why = checkReason(reason);
+    if (!why.ok) return { ok: false, error: why.error };
     await deleteStockUnit(unitId);
+    await recordStockAdjustment({
+      kind: "manual_remove",
+      productId,
+      productLabel: (await getProductRowById(productId))?.name ?? null,
+      quantity: -1,
+      stockIds: [unitId],
+      reason: why.reason,
+    });
     await logActivity("inventory", productId, "update", {
       unit_removed: { from: unitId, to: null },
     });

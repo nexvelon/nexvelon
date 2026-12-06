@@ -34,10 +34,13 @@ describe("Warehouse baseline", () => {
     expect(hasPermission("Warehouse", "financials", "edit")).toBe(false);
   });
 
-  it("inventory full: delete parts, add stock manually, reverse a received PO — three switches", () => {
+  it("inventory full: delete a part, adjust stock, reverse a receipt — three named switches (0159)", () => {
     expect(hasPermission("Warehouse", "inventory", "delete")).toBe(true);
-    expect(hasPermission("Warehouse", "inventory", "manage")).toBe(true);
-    expect(hasPermission("Warehouse", "purchaseOrders", "delete")).toBe(true);
+    expect(hasPermission("Warehouse", "inventory", "adjustStock")).toBe(true);
+    expect(hasPermission("Warehouse", "inventory", "reverseReceipt")).toBe(true);
+    // the 0158 placeholders are gone
+    expect(hasPermission("Warehouse", "inventory", "manage")).toBe(false);
+    expect(hasPermission("Warehouse", "purchaseOrders", "delete")).toBe(false);
   });
 
   it("is company-wide (records:viewCompany), without the all-contracts switch", () => {

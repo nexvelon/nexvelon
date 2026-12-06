@@ -63,6 +63,7 @@ const SECTIONS: { section: string; reports: Report[] }[] = [
       { title: "Technician utilization", desc: "Booked vs available hours by tech.", icon: Gauge, href: "/reports/utilization", gate: { resource: "scheduling", action: "view" } },
       { title: "Vendor spend", desc: "Top vendors by spend.", icon: Truck, href: "/reports/vendor-spend", gate: { resource: "financials", action: "view" } },
       { title: "Inventory valuation", desc: "In-stock value by category.", icon: Boxes, href: "/reports/inventory-valuation", gate: { resource: "inventory", action: "view" } },
+      { title: "Stock adjustments", desc: "Manual adds, removals and receipt reversals — who, when, why.", icon: Boxes, href: "/reports/stock-adjustments", gate: { resource: "inventory", action: "view" } },
     ],
   },
   {

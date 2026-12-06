@@ -374,6 +374,16 @@ Each line is scoped to a single Claude Code paste.
           - PO receive is still `inventory:edit` (same as edit / issue).
           - Warehouse "own figures" dashboard vs company-wide: the dashboard follows the
             level.
+      - **Step 3 addendum (migration 0159), Jay:**
+        - Stock tasks are `inventory:delete` / `inventory:adjustStock` /
+          `inventory:reverseReceipt`; the grid shows the last two for Inventory only.
+        - Manual add, unit removal and receipt reversal record who, when and a mandatory
+          reason in the append-only `stock_adjustments`. They show on the part page and in
+          the Stock adjustments report.
+        - Matrix 339 → 341, audit 165 → 169.
+        - Every destructive action that records who but not why is listed in
+          `docs/DESTRUCTIVE_ACTIONS_REASON_AUDIT.md` (99 actions, 2 with a mandatory
+          reason, 28 with no record at all). Not fixed; that is Jay's next call.
       - Still to split:
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote

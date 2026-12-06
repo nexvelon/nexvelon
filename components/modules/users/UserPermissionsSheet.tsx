@@ -20,7 +20,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  ALL_RESOURCES, ALL_ACTIONS, ROLE_LABELS, roleDefaultKeys,
+  ALL_RESOURCES, ALL_ACTIONS, ROLE_LABELS, roleDefaultKeys, isApplicableCell,
   type Action, type Resource,
 } from "@/lib/permissions";
 import {
@@ -165,6 +165,7 @@ export function UserPermissionsSheet({
                     <TableRow key={resource}>
                       <TableCell className="text-xs font-medium">{resource}</TableCell>
                       {ALL_ACTIONS.map((action) => {
+                        if (!isApplicableCell(resource, action)) return <TableCell key={action} className="text-muted-foreground/40 p-0 text-center text-xs" title="Doesn't apply to this area">—</TableCell>;
                         const key = permKey(resource, action);
                         const state = cellStateFor(resource, action, ovMap);
                         const isEffective = effective.has(key);

@@ -16,6 +16,7 @@ import {
   listMovementsByProduct,
 } from "@/lib/api/stock-movements";
 import { listInvoicesForProduct } from "@/lib/api/invoices";
+import { listStockAdjustmentsForProduct } from "@/lib/api/stock-adjustments";
 import { ProductDetailClient } from "./ProductDetailClient";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
 
@@ -48,7 +49,7 @@ export default async function ProductDetailPage({
     );
   }
 
-  const [stockRaw, sites, poHistoryRaw, locations, movementsRaw, invoices, gates] =
+  const [stockRaw, sites, poHistoryRaw, locations, movementsRaw, invoices, gates, adjustments] =
     await Promise.all([
       listStockForProduct(id),
       listSites(),
@@ -57,6 +58,8 @@ export default async function ProductDetailPage({
       listMovementsByProduct(id),
       listInvoicesForProduct(id),
       resolveFieldGates(),
+      // PERM-GRANULAR-1 — manual adds / removals / receipt reversals with who, when, why.
+      listStockAdjustmentsForProduct(id).catch(() => []),
     ]);
 
   // SEC-1 — strip per-unit cost / PO cost / movement cost + the product's default
@@ -91,6 +94,7 @@ export default async function ProductDetailPage({
       poHistory={poHistory}
       locations={locations}
       movements={movements}
+      adjustments={adjustments}
       currentLabels={currentLabels}
       invoices={invoices}
       categoryPath={categoryPath}

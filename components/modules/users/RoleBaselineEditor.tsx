@@ -20,7 +20,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
 import {
-  ALL_ROLES, ALL_RESOURCES, ALL_ACTIONS, ROLE_LABELS, ROLE_DESCRIPTIONS,
+  ALL_ROLES, ALL_RESOURCES, ALL_ACTIONS, ROLE_LABELS, ROLE_DESCRIPTIONS, isApplicableCell,
   type Action, type Resource,
 } from "@/lib/permissions";
 import { isProtectedAdminCell, ADMIN_LOCKOUT_ERROR } from "@/lib/permissions/guard";
@@ -145,6 +145,7 @@ export function RoleBaselineEditor({
                   <TableRow key={resource}>
                     <TableCell className="text-xs font-medium">{resource}</TableCell>
                     {ALL_ACTIONS.map((action) => {
+                      if (!isApplicableCell(resource, action)) return <TableCell key={action} className="text-muted-foreground/40 p-0 text-center text-xs" title="Doesn't apply to this area">—</TableCell>;
                       const granted = roleSet.has(permKey(resource, action));
                       const locked = role === "Admin" && isProtectedAdminCell(resource, action);
                       return (

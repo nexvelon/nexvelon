@@ -44,7 +44,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import type { AuditEventWithProfile } from "@/lib/api/audit";
-import { ALL_ACTIONS, ALL_RESOURCES, ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/permissions";
+import { ALL_ACTIONS, ALL_RESOURCES, ROLE_DESCRIPTIONS, ROLE_LABELS, isApplicableCell } from "@/lib/permissions";
 import { permKey } from "@/lib/permissions/admin-ui";
 import {
   NAME_ONLY_ROLES,
@@ -70,7 +70,12 @@ import type { DbProfile, DbProfileStatus } from "@/lib/types/database";
 const ROLES = REAL_ROLES;
 
 /** Every resource × action cell the enforced matrix can hold. */
-const TOTAL_CELLS = ALL_RESOURCES.length * ALL_ACTIONS.length;
+// Only cells that mean something (PERM-GRANULAR-1: the stock-task columns apply to
+// Inventory alone).
+const TOTAL_CELLS = ALL_RESOURCES.reduce(
+  (n, r) => n + ALL_ACTIONS.filter((a) => isApplicableCell(r, a)).length,
+  0
+);
 
 /** The ENFORCED role matrix (role_permission_matrix), loaded fresh each time a
  *  tab that shows it opens, so it reflects edits made on Role Baselines. */
@@ -616,6 +621,11 @@ export function PermissionsMatrixTab({ onEdit }: { onEdit: (role: Role) => void 
                   </td>
                   {ALL_RESOURCES.flatMap((resource) =>
                     ALL_ACTIONS.map((action) => {
+                      if (!isApplicableCell(resource, action)) {
+                        return (
+                          <td key={`${r}-${resource}-${action}`} className="text-muted-foreground/40 border-l border-b border-[var(--border)] px-2 py-2 text-center text-xs">—</td>
+                        );
+                      }
                       const has = grants.has(permKey(resource, action));
                       return (
                         <td
