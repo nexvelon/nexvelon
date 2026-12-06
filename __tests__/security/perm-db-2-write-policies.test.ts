@@ -105,11 +105,33 @@ describe("0161 — technicians' personal records", () => {
   });
 });
 
-describe("0162 — Admin deleting audit history: with a recorded reason, or no trace", () => {
+describe("0162/0163 — Admin deleting audit history is always recorded (no 'no trace')", () => {
+  const m163 = read("supabase/migrations/0163_audit_delete_always_recorded.sql");
+
   it("audit_deletions is Admin-readable, server-written and append-only, reason required", () => {
     expect(m162).toContain("reason       text NOT NULL CHECK (length(btrim(reason)) >= 3)");
     expect(m162).toContain("REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.audit_deletions FROM authenticated;");
     expect(m162).toMatch(/FOR SELECT TO authenticated\s+USING \(public\.is_admin\(\)\)/);
+  });
+
+  it("0163: one recorded delete path, service-role only; every other delete refused by trigger", () => {
+    expect(m163).toContain("CREATE OR REPLACE FUNCTION public.admin_delete_audit_rows(");
+    expect(m163).toMatch(/INSERT INTO public\.audit_deletions[\s\S]*set_config\('nexvelon\.audit_delete_recorded', 'on', true\)[\s\S]*DELETE FROM public\.%I/);
+    expect(m163).toContain("FROM PUBLIC, anon, authenticated;");
+    expect(m163).toContain("TO service_role;");
+    expect(m163).toContain("ARRAY['quote_audit_log', 'settings_audit_log', 'stock_movements']");
+    expect(m163).toContain("BEFORE DELETE ON public.%I FOR EACH ROW EXECUTE FUNCTION public.audit_rows_delete_guard()");
+    expect(m163).toContain("BEFORE TRUNCATE ON public.%I");
+    expect(m163).toContain("length(btrim(p_reason)) < 3");
+  });
+
+  it("0163: the deletion record itself can't be changed or erased, service role included", () => {
+    expect(m163).toContain("BEFORE UPDATE OR DELETE ON public.audit_deletions");
+    expect(m163).toContain("REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_deletions FROM service_role;");
+  });
+
+  it("0163: deleting a part no longer cascades away its movement history", () => {
+    expect(m163).toContain("REFERENCES public.inventory_products(id) ON DELETE RESTRICT");
   });
 
   it.each([
@@ -118,25 +140,41 @@ describe("0162 — Admin deleting audit history: with a recorded reason, or no t
     ["app/(app)/settings/settings-audit-actions.ts", "deleteAuditEntryAction"],
     ["app/(app)/inventory/movement-actions.ts", "deleteMovementByIdAction"],
     ["app/(app)/inventory/movement-actions.ts", "deleteAllMovementsForProductAction"],
-  ])("%s → %s asks how, snapshots before deleting, records when chosen", (file, fn) => {
+  ])("%s → %s requires a reason and deletes only through the recorded path", (file, fn) => {
     const src = read(file);
     const i = src.indexOf(`export async function ${fn}(`);
     const body = src.slice(i, src.indexOf("export async function", i + 10));
     expect(body).toContain("requireAdmin()");
-    expect(body).toContain("parseAuditDeleteMode(how)");
-    const snap = body.indexOf("snapshotAuditRows(");
-    const rec = body.indexOf("recordAuditDeletion(");
-    expect(snap).toBeGreaterThan(-1);
-    expect(rec).toBeGreaterThan(snap);
+    expect(body).toContain("parseAuditDeleteReason(how)");
+    expect(body).toContain("deleteAuditRowsWithRecord(");
+    expect(body).not.toMatch(/no_trace|\.delete\(/);
   });
 
-  it("parseAuditDeleteMode requires a real reason for a recorded delete", async () => {
-    const { parseAuditDeleteMode } = await import("@/lib/api/audit-deletions");
-    expect(parseAuditDeleteMode({ mode: "no_trace" })).toEqual({ ok: true, mode: { mode: "no_trace" } });
-    expect(parseAuditDeleteMode({ mode: "with_reason", reason: "  " }).ok).toBe(false);
-    expect(parseAuditDeleteMode({ mode: "with_reason", reason: " cleanup of test data " })).toEqual({
-      ok: true, mode: { mode: "with_reason", reason: "cleanup of test data" },
-    });
-    expect(parseAuditDeleteMode(undefined).ok).toBe(false);
+  it("no 'no trace' path is reachable anywhere in the app", () => {
+    for (const f of [
+      "lib/api/audit-deletions.ts",
+      "lib/audit/ask-delete-reason.ts",
+      "lib/api/quote-audit.ts",
+      "lib/api/settings-audit.ts",
+      "lib/api/stock-movements.ts",
+      "components/modules/settings/LegalDocAuditLog.tsx",
+      "components/modules/quotes/builder/QuoteHistoryPanel.tsx",
+      "components/modules/inventory/MovementHistory.tsx",
+    ]) {
+      expect(read(f)).not.toContain("no_trace");
+    }
+    // No code deletes history rows directly (the DB would refuse it anyway, 0163).
+    for (const f of ["lib/api/quote-audit.ts", "lib/api/settings-audit.ts", "lib/api/stock-movements.ts"]) {
+      expect(read(f)).not.toMatch(/from\("(quote_audit_log|settings_audit_log|stock_movements|audit_deletions)"\)\s*\.delete\(/);
+    }
+  });
+
+  it("parseAuditDeleteReason requires a real reason and accepts nothing else", async () => {
+    const { parseAuditDeleteReason } = await import("@/lib/api/audit-deletions");
+    expect(parseAuditDeleteReason({ mode: "no_trace" }).ok).toBe(false);
+    expect(parseAuditDeleteReason({ reason: "  " }).ok).toBe(false);
+    expect(parseAuditDeleteReason({ reason: "ab" }).ok).toBe(false);
+    expect(parseAuditDeleteReason({ reason: " cleanup of test data " })).toEqual({ ok: true, reason: "cleanup of test data" });
+    expect(parseAuditDeleteReason(undefined).ok).toBe(false);
   });
 });

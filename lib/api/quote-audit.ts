@@ -70,29 +70,5 @@ export async function getQuoteAuditEvents(
 // rows are erased outright and nothing is logged about the deletion. The caller
 // is responsible for enforcing the Admin gate.
 
-/** Permanently delete a single audit row. Returns true if a row was removed. */
-export async function deleteQuoteAuditById(id: string): Promise<boolean> {
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("quote_audit_log")
-    .delete()
-    .eq("id", id)
-    .select("id");
-  if (error) throw new Error(`deleteQuoteAuditById: ${error.message}`);
-  return (data ?? []).length > 0;
-}
-
-/** Permanently delete the whole audit trail for a quote. Returns the count of
- *  rows removed. */
-export async function deleteAllQuoteAuditForQuote(
-  quoteId: string
-): Promise<number> {
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("quote_audit_log")
-    .delete()
-    .eq("quote_id", quoteId)
-    .select("id");
-  if (error) throw new Error(`deleteAllQuoteAuditForQuote: ${error.message}`);
-  return (data ?? []).length;
-}
+// Audit rows are deleted only through deleteAuditRowsWithRecord (lib/api/audit-deletions)
+// → public.admin_delete_audit_rows, which records every deletion (AUDIT-DEL-2, 0163).

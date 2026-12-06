@@ -1,5 +1,5 @@
 "use server";
-import { parseAuditDeleteMode, recordAuditDeletion, snapshotAuditRows } from "@/lib/api/audit-deletions";
+import { deleteAuditRowsWithRecord, parseAuditDeleteReason } from "@/lib/api/audit-deletions";
 import { can } from "@/lib/permissions/resolve";
 import { requireModule } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
@@ -24,8 +24,6 @@ import { deleteAttachmentsForEntity } from "@/app/(app)/attachments/actions";
 import {
   getQuoteAuditEvents,
   logQuoteAuditEvent,
-  deleteQuoteAuditById,
-  deleteAllQuoteAuditForQuote,
 } from "@/lib/api/quote-audit";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { getClients, getSitesByClient } from "@/lib/api/clients";
@@ -807,10 +805,10 @@ export async function deleteQuoteAction(
   }
 }
 
-// ── AUDIT-1: admin hard-delete of quote history (HARD delete, no audit) ───────
-// The History panel is already admin-only client-side; these gate the writes on
-// the server too (canonical admin gate, mirrors techs-actions.ts).
-// PERM-DB-2 (Jay) — Admin chooses: record the deletion with a reason, or no trace.
+// ── AUDIT-1: admin delete of quote history ────────────────────────────────────
+// Admin-gated on the server. AUDIT-DEL-2 (Jay): every delete is recorded in
+// audit_deletions (who, when, a snapshot of what was erased, a mandatory reason) — the
+// database refuses any other delete of these rows (0163). There is no "no trace" option.
 export async function deleteQuoteAuditByIdAction(
   id: string,
   how?: unknown
@@ -818,12 +816,14 @@ export async function deleteQuoteAuditByIdAction(
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
-    const parsed = parseAuditDeleteMode(how);
+    const parsed = parseAuditDeleteReason(how);
     if (!parsed.ok) return { ok: false, error: parsed.error };
-    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("quote_audit_log", "id", id) : [];
-    const deleted = await deleteQuoteAuditById(id);
-    await recordAuditDeletion({ mode: parsed.mode, table: "quote_audit_log", scope: "one quote history entry", rows });
-    return { ok: true, data: { deleted } };
+    const n = await deleteAuditRowsWithRecord(
+      { table: "quote_audit_log", column: "id", value: id },
+      "one quote history entry",
+      parsed.reason
+    );
+    return { ok: true, data: { deleted: n > 0 } };
   } catch (e) {
     return fail(e);
   }
@@ -836,11 +836,13 @@ export async function deleteAllQuoteAuditForQuoteAction(
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
-    const parsed = parseAuditDeleteMode(how);
+    const parsed = parseAuditDeleteReason(how);
     if (!parsed.ok) return { ok: false, error: parsed.error };
-    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("quote_audit_log", "quote_id", quoteId) : [];
-    const deleted = await deleteAllQuoteAuditForQuote(quoteId);
-    await recordAuditDeletion({ mode: parsed.mode, table: "quote_audit_log", scope: `all history for quote ${quoteId}`, rows });
+    const deleted = await deleteAuditRowsWithRecord(
+      { table: "quote_audit_log", column: "quote_id", value: quoteId },
+      `all history for quote ${quoteId}`,
+      parsed.reason
+    );
     return { ok: true, data: { deleted } };
   } catch (e) {
     return fail(e);
