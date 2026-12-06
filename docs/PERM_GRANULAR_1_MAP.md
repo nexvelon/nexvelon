@@ -476,6 +476,8 @@ Computed (`lib/api/project-cost-rollup.ts`, `wip.ts`, `performance-board.ts`, `p
 
 ---
 
+> **Write side (PERM-DB-2, migrations 0160–0162):** the ~30 tables whose write rules were `USING (true)` now check the same permission as the app; audit tables are append-only. See `docs/PERM_DB_2_STEP1.md`.
+
 ## 1d. Can SEC-1's redaction be applied to projects?
 
 > **✅ Done (2026-12-05, migrations 0152 + 0153).** Jay: viewing and changing cost are

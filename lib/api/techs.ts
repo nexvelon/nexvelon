@@ -54,7 +54,7 @@ export async function createTech(
 /** Update a tech's name, default cost rate, and/or active flag. */
 export async function updateTech(
   id: string,
-  patch: { name?: string; default_cost_rate?: number | null; is_active?: boolean }
+  patch: { name?: string; default_cost_rate?: number | null; is_active?: boolean; profile_id?: string | null }
 ): Promise<DbTech> {
   const supabase = await db();
   const fields: Record<string, unknown> = {};
@@ -62,6 +62,7 @@ export async function updateTech(
   if (patch.default_cost_rate !== undefined)
     fields.default_cost_rate = patch.default_cost_rate;
   if (patch.is_active !== undefined) fields.is_active = patch.is_active;
+  if (patch.profile_id !== undefined) fields.profile_id = patch.profile_id;
   const { data, error } = await supabase
     .from("techs")
     .update(fields)

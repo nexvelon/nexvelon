@@ -8,6 +8,7 @@
 // quote (type-to-confirm with the quote id). Deletes are irreversible and are
 // not themselves audited. Paginated via the shared Paginator.
 
+import { askAuditDeleteMode } from "@/lib/audit/ask-delete-mode";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { History, Loader2, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -150,8 +151,10 @@ export function QuoteHistoryPanel({
   }, [open, status, load]);
 
   function deleteRow(ev: DbQuoteAuditLog) {
+    const how = askAuditDeleteMode("Delete this quote history event?");
+    if (!how) return;
     startTransition(async () => {
-      const res = await deleteQuoteAuditByIdAction(ev.id);
+      const res = await deleteQuoteAuditByIdAction(ev.id, how);
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -163,8 +166,10 @@ export function QuoteHistoryPanel({
   }
 
   function wipeAll() {
+    const how = askAuditDeleteMode("Delete this quote's entire history?");
+    if (!how) return;
     startTransition(async () => {
-      const res = await deleteAllQuoteAuditForQuoteAction(quoteId);
+      const res = await deleteAllQuoteAuditForQuoteAction(quoteId, how);
       if (!res.ok) {
         toast.error(res.error);
         return;

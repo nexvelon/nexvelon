@@ -107,6 +107,8 @@ function makeClient() {
 }
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => makeClient() }));
+// PERM-DB-2 — the slip's PDF path is recorded through the service role (renders are allowed at inventory:view).
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => makeClient() }));
 vi.mock("@/lib/auth/profile", () => ({
   getCurrentProfile: async () => m.profile,
 }));

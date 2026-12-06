@@ -1,5 +1,6 @@
 "use server";
 
+import { isOnSendingDomain } from "@/lib/email/address-config";
 import { requireModule } from "@/lib/permissions/module-access";
 // REP-5 — saved + scheduled report actions.
 //
@@ -333,6 +334,19 @@ export async function saveScheduleAction(
       const lines = refused.map((r) => `${r.principal.name}: ${SKIP_REASON_TEXT[r.reason!]}`);
       if (unknown.length) lines.push(`${unknown.length} selected user(s) no longer exist.`);
       return { ok: false, error: `These people can't receive this report — ${lines.join(" ")}` };
+    }
+    // PERM-DB-2 (Jay) — an account whose email is outside the company domain can only be
+    // added as a recipient by an Admin. The database enforces the same rule (0160).
+    if (gate.profile.role !== "Admin") {
+      const outside = recipientIds
+        .map((r) => principals.get(r))
+        .filter((p): p is NonNullable<typeof p> => !!p && !isOnSendingDomain(p.email ?? ""));
+      if (outside.length > 0) {
+        return {
+          ok: false,
+          error: `Only an Admin can send reports outside the company — ${outside.map((p) => p.name).join(", ")}.`,
+        };
+      }
     }
 
     const ownerChanged = gate.detail.report.owner_id !== gate.profile.id;

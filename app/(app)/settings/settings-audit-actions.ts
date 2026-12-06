@@ -1,4 +1,5 @@
 "use server";
+import { parseAuditDeleteMode, recordAuditDeletion, snapshotAuditRows } from "@/lib/api/audit-deletions";
 import { requireAdmin } from "@/lib/permissions/resolve";
 
 // POLISH-17 — server actions for the locked legal-document editor + audit log.
@@ -143,15 +144,33 @@ export async function restoreLegalDocumentAction(
  *  the deletion itself is intentionally NOT logged. Any entry that restored from
  *  this version keeps working (its restored_from_audit_id FK is ON DELETE SET
  *  NULL). This relaxes POLISH-17's append-only guarantee, by request. */
+// PERM-DB-2 (Jay) — Admin chooses: record the deletion with a reason, or no trace.
 export async function deleteAuditEntryAction(
-  auditId: string
+  auditId: string,
+  how?: unknown
 ): Promise<ActionResult<{ deleted: true }>> {
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
+    const parsed = parseAuditDeleteMode(how);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("settings_audit_log", "id", auditId) : [];
     await deleteAuditRow(auditId);
+    await recordAuditDeletion({ mode: parsed.mode, table: "settings_audit_log", scope: "one settings history entry", rows });
     revalidatePath("/settings");
     return { ok: true, data: { deleted: true } };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+// PERM-DB-2 addendum — Admin's view of recorded audit deletions (who, when, what, why).
+export async function listAuditDeletionsAction(): Promise<ActionResult<import("@/lib/api/audit-deletions").AuditDeletion[]>> {
+  try {
+    const gate = await requireAdmin();
+    if (!gate.ok) return gate;
+    const { listAuditDeletions } = await import("@/lib/api/audit-deletions");
+    return { ok: true, data: await listAuditDeletions() };
   } catch (e) {
     return fail(e);
   }

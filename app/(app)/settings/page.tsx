@@ -28,6 +28,7 @@ import { BrandingThemes } from "@/components/modules/settings/BrandingThemes";
 import { THEME_ORDER } from "@/lib/theme";
 import { BackupsData } from "@/components/modules/settings/BackupsData";
 import { ClassificationsPane } from "@/components/modules/settings/ClassificationsPane";
+import { AuditDeletionsPane } from "@/components/modules/settings/AuditDeletionsPane";
 import { ClientTiersPane } from "@/components/modules/settings/ClientTiersPane";
 import { ManufacturersPane } from "@/components/modules/settings/ManufacturersPane";
 import { LocationsPane } from "@/components/modules/settings/LocationsPane";
@@ -88,6 +89,7 @@ const SECTIONS: Section[] = [
   { key: "backups", label: "Backups & Data", description: "Cloud, local Mac folder, NAS, S3 — schedule, history, restore.", icon: Database },
   { key: "notifications", label: "Notifications", description: "Email/SMS preferences per event type.", icon: Bell },
   { key: "audit", label: "Audit & Compliance", description: "Audit log, retention policy, GDPR/PIPEDA export.", icon: ShieldCheck },
+  { key: "audit-deletions", label: "Deleted Audit Records", description: "Audit history an Admin deleted with a recorded reason — who, when, why, what.", icon: ShieldCheck, adminOnly: true },
   { key: "api", label: "API & Webhooks", description: "API keys and webhook endpoints.", icon: Code },
   { key: "billing", label: "Billing & Plan", description: "Your Nexvelon subscription, seats, invoices.", icon: CreditCard },
 ];
@@ -194,6 +196,7 @@ export default function SettingsPage() {
             {active === "backups" && <BackupsData />}
             {active === "notifications" && <NotificationsPane />}
             {active === "audit" && <AuditCompliance />}
+            {active === "audit-deletions" && isAdmin && <AuditDeletionsPane />}
             {active === "api" && <ApiWebhooks />}
             {active === "billing" && <BillingPlan />}
           </div>

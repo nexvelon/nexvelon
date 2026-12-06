@@ -43,7 +43,7 @@ export const LABOUR_COLUMNS =
   "id, cost_center_id, tech_id, tech_name, worked_on, hours, note, created_by, updated_by, created_at, updated_at";
 
 /** Every techs column except default_cost_rate. */
-export const TECH_COLUMNS = "id, name, is_active, created_at, updated_at";
+export const TECH_COLUMNS = "id, name, is_active, profile_id, created_at, updated_at";
 
 async function rpcMap<T extends { id: string }>(
   supabase: Db,

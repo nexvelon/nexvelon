@@ -5,6 +5,7 @@
 // view-full-text, and restore-with-confirmation. There is intentionally NO delete
 // affordance — the log is append-only. Admin-only (server actions re-check).
 
+import { askAuditDeleteMode } from "@/lib/audit/ask-delete-mode";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Card } from "@/components/ui/card";
@@ -142,8 +143,10 @@ export function LegalDocAuditLog({
   const confirmDelete = () => {
     if (!deleteRow) return;
     const id = deleteRow.id;
+    const how = askAuditDeleteMode("Delete this settings history entry?");
+    if (!how) return;
     startAction(async () => {
-      const res = await deleteAuditEntryAction(id);
+      const res = await deleteAuditEntryAction(id, how);
       setDeleteRow(null);
       if (!res.ok) {
         toast.error(res.error);
