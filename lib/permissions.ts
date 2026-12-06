@@ -162,6 +162,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     // SCOPE-1 — quote approval is Admin-only (Jay's rule); PMs no longer approve.
     { resource: "quotes", action: "convert" },
     { resource: "quotes", action: "viewMargin" },
+    // PERM-GRANULAR-1 2.3 (0156) — changing quote line cost / margin split from
+    // quotes:edit (needs viewMargin too).
+    { resource: "quotes", action: "editCost" },
     { resource: "quotes", action: "viewInternal" },
     { resource: "inventory", action: "edit" },
     { resource: "inventory", action: "viewCost" },
