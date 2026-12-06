@@ -1,4 +1,5 @@
 import "server-only";
+import { withTechRates } from "@/lib/permissions/project-cost";
 
 // SUB-6 — job assignments: who is on a job/project. An OPERATIONAL fact,
 // distinct from SUB-5's work order (a commercial commitment). An assignment may
@@ -164,11 +165,12 @@ export async function listAssignableTechs(): Promise<AssignableTech[]> {
   const supabase = await db();
   const { data, error } = await supabase
     .from("techs")
-    .select("id, name, default_cost_rate")
+    .select("id, name")
     .eq("is_active", true)
     .order("name", { ascending: true });
   if (error) throw new Error(`listAssignableTechs: ${error.message}`);
-  return (data ?? []) as AssignableTech[];
+  // PERM-GRANULAR-1 1d — the rate through the gate (null without projects:viewCost).
+  return withTechRates((data ?? []) as { id: string; name: string }[], supabase);
 }
 
 // ─── Project team (PROJ2-15) ─────────────────────────────────────────────────

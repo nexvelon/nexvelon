@@ -28,6 +28,7 @@ import "server-only";
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { withLineItemCosts } from "@/lib/permissions/project-cost";
 import { round2 } from "@/lib/quote-helpers";
 import { getProjectCostRollup } from "@/lib/api/project-cost-rollup";
 import { getJobById } from "@/lib/api/projects";
@@ -230,10 +231,12 @@ export async function getCostBreakdownByCode(scope: {
   if (jobIds.length > 0) {
     const { data: liData, error: liErr } = await supabase
       .from("job_line_items")
-      .select("line_kind, quantity, unit_cost, cost_code_id")
+      .select("id, line_kind, quantity, cost_code_id")
       .in("job_id", jobIds);
     if (liErr) throw new Error(`getCostBreakdownByCode/lines: ${liErr.message}`);
-    for (const l of (liData ?? []) as {
+    // PERM-GRANULAR-1 1d — unit_cost through the gate.
+    const lines = await withLineItemCosts((liData ?? []) as unknown as { id: string }[], supabase);
+    for (const l of lines as unknown as {
       line_kind: string;
       quantity: number | null;
       unit_cost: number | null;

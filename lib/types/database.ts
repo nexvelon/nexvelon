@@ -1161,8 +1161,9 @@ export interface DbLabourEntry {
   tech_name: string;
   worked_on: string; // date (YYYY-MM-DD)
   hours: number;
-  cost_rate: number;
-  amount: number;
+  /** PERM-GRANULAR-1 1d — null when the caller lacks projects:viewCost (never 0, §2.8). */
+  cost_rate: number | null;
+  amount: number | null;
   note: string | null;
   created_by: string | null;
   updated_by: string | null;
@@ -2414,7 +2415,8 @@ export interface DbJobLineItem {
   /** PROJ2-17 — optional cost code (nullable; uncoded lines fall back to line_kind). */
   cost_code_id: string | null;
   quantity: number;
-  unit_cost: number;
+  /** PERM-GRANULAR-1 1d — null when the caller lacks projects:viewCost (never 0, §2.8). */
+  unit_cost: number | null;
   unit_price: number;
   discount_pct: number;
   taxable: boolean;

@@ -161,11 +161,11 @@ describe("billed_cost leg", () => {
 });
 
 describe("billed_cost redaction", () => {
-  it("is nulled for callers without financials:edit", async () => {
+  it("is nulled for callers without projects:viewCost", async () => {
     s.bills = [
       { project_id: "p1", subtotal: 100, tax_amount: 0, total: 100, job_id: "j1", status: "received" },
     ];
-    s.profile = { id: "u1", role: "ProjectManager", status: "Active" };
+    s.profile = { id: "u1", role: "ViewOnly", status: "Active" };
     const res = await getProjectCostRollupAction("p1");
     expect(res.ok).toBe(true);
     if (!res.ok) return;

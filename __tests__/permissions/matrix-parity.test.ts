@@ -34,18 +34,20 @@ const RESOURCES: Resource[] = [
 const ACTIONS: Action[] = [
   "view", "create", "edit", "delete", "approve", "convert",
   "viewMargin", "viewInternal", "viewCost", "viewAll", "manage",
+  // PERM-GRANULAR-1 1d (0152) — may change cost (projects:editCost is the one checked).
+  "editCost",
 ];
 
 // The matrix as PERM-2 will resolve it — built from the same seed generator the
 // migration's INSERTs came from (so DB rows === this map by construction).
 const matrix = buildGrantedMatrix();
 
-describe("1584-triple parity: FRESH seed === static matrix (8 roles)", () => {
-  it("enumerates exactly 8 × 18 × 11 = 1584 triples", () => {
+describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
+  it("enumerates exactly 8 × 18 × 12 = 1728 triples", () => {
     expect(ROLES).toHaveLength(8);
     expect(RESOURCES).toHaveLength(18);
-    expect(ACTIONS).toHaveLength(11);
-    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(1584);
+    expect(ACTIONS).toHaveLength(12);
+    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(1728);
   });
 
   it("every (role, resource, action) decision is identical", () => {
@@ -69,10 +71,12 @@ describe("1584-triple parity: FRESH seed === static matrix (8 roles)", () => {
     // NAV-1 (0142) added 80 (five module permissions) and removed SalesRep
     // reports:view + subcontractors:view: 204 → 282. SCOPE-2 (0143) +11 Admin records → 293.
     // SCOPE-3 (0145) +11 Admin sites, +SalesRep clients:create and sites:create → 306.
-    expect(granted).toBe(306);
+    // PERM-GRANULAR-1 1d (0152) +18 Admin editCost, Accountant projects:viewCost +
+    // projects:editCost, ProjectManager projects:viewCost → 327.
+    expect(granted).toBe(327);
   });
 
-  it("the seeded matrix's granted count also equals 306 (SCOPE-3)", () => {
+  it("the seeded matrix's granted count also equals 327 (PERM-GRANULAR-1 1d)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -81,6 +85,6 @@ describe("1584-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(306);
+    expect(dbGranted).toBe(327);
   });
 });

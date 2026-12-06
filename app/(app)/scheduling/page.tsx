@@ -56,7 +56,9 @@ export default function SchedulingPage() {
   const { role } = useRole();
   const canView = hasPermission(role, "scheduling", "view");
   const canEdit = hasPermission(role, "scheduling", "edit");
-  const canConvert = hasPermission(role, "financials", "edit");
+  // PERM-GRANULAR-1 1d — converting creates project cost: projects:editCost (+viewCost).
+  const canConvert =
+    hasPermission(role, "projects", "editCost") && hasPermission(role, "projects", "viewCost");
 
   const [view, setView] = useState<"day" | "week">("week");
   const [anchor, setAnchor] = useState<Date>(() => startOfDay(new Date()));

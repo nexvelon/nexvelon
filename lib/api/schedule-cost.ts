@@ -14,6 +14,7 @@ import "server-only";
 // This is symmetric with the site-log boundary: only ONE canonical cost path.
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { withTechRates } from "@/lib/permissions/project-cost";
 import { round2 } from "@/lib/quote-helpers";
 import { recordScheduleAudit } from "@/lib/api/schedule-audit";
 
@@ -75,10 +76,14 @@ export async function convertBookingToLabour(input: {
 
   const { data: tRow } = await supabase
     .from("techs")
-    .select("id, name, default_cost_rate")
+    .select("id, name")
     .eq("id", booking.tech_id)
     .maybeSingle();
-  const tech = tRow as { id: string; name: string; default_cost_rate: number | null } | null;
+  // PERM-GRANULAR-1 1d — the rate through the gate (the action requires
+  // projects:editCost, which implies viewCost; the labour insert needs it too).
+  const tech = tRow
+    ? (await withTechRates([tRow as { id: string; name: string }], supabase))[0]
+    : null;
   if (!tech) return { ok: false, error: "not_found" };
   if (tech.default_cost_rate == null) return { ok: false, error: "no_rate" };
   const rate = Number(tech.default_cost_rate);

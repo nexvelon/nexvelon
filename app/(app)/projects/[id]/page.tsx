@@ -17,6 +17,7 @@ import { FolderTreeAttachments } from "@/components/modules/attachments/FolderTr
 import { ActivitySection } from "@/components/activity/ActivityTimeline";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { hasPermission } from "@/lib/permissions";
+import { projectCostGates } from "@/lib/permissions/project-cost";
 
 export const dynamic = "force-dynamic";
 
@@ -32,8 +33,11 @@ export default async function ProjectDetailPage({
   ]);
   const role = me ? adaptRole(me.role) : null;
   const canEdit = !!role && hasPermission(role, "projects", "edit");
-  // Mirror the rollup's financials gate (financials:edit).
-  const canViewFinancials = !!role && hasPermission(role, "financials", "edit");
+  // PERM-GRANULAR-1 1d — project cost is projects:viewCost / editCost, resolved
+  // per person (overrides honoured), the same switches the database enforces.
+  const costGates = await projectCostGates();
+  const canViewFinancials = !!role && costGates.canSeeCost;
+  const canEditDeposits = !!role && hasPermission(role, "financials", "edit");
   // FIN-4 — the deposits card is AR-side money: visible at financials:view,
   // mutable only at financials:edit (same split the actions enforce).
   const canSeeDeposits = !!role && hasPermission(role, "financials", "view");
@@ -81,7 +85,7 @@ export default async function ProjectDetailPage({
       <ProjectJobsTable projectId={id} canViewFinancials={canViewFinancials} />
       {/* FIN-4 — deposits held against this project + their draw-down. */}
       {canSeeDeposits ? (
-        <ProjectDeposits projectId={id} canEdit={canViewFinancials} />
+        <ProjectDeposits projectId={id} canEdit={canEditDeposits} />
       ) : null}
       {/* FIN-8 — per-project P&L. Reachable at financials:view; the component's
           own action redacts cost/GP/margin unless the caller has

@@ -8,8 +8,20 @@ import "server-only";
 // time, and amount (= hours * cost_rate) is persisted, so later tech renames /
 // rate changes never rewrite history and per-cost-center rollups are a cheap
 // sum of stored amounts.
+//
+// PERM-GRANULAR-1 1d (migration 0152) — cost_rate / amount and the tech's
+// default_cost_rate are not readable by signed-in users: rows are read with the
+// *_COLUMNS lists and the cost merged through the gated functions (null without
+// projects:viewCost). Writing a labour entry needs projects:editCost (the database
+// refuses it otherwise).
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  LABOUR_COLUMNS,
+  TECH_COLUMNS,
+  withLabourCosts,
+  withTechRates,
+} from "@/lib/permissions/project-cost";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { round2 } from "@/lib/quote-helpers";
 import type { DbLabourEntry, DbProfile, DbTech } from "@/lib/types/database";
@@ -57,12 +69,15 @@ export async function listLabourEntriesForProject(
 
   const { data, error } = await supabase
     .from("labour_entries")
-    .select("*")
+    .select(LABOUR_COLUMNS)
     .in("cost_center_id", ccIds)
     .order("worked_on", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw new Error(`listLabourEntriesForProject: ${error.message}`);
-  const rows = (data ?? []) as DbLabourEntry[];
+  const rows = (await withLabourCosts(
+    (data ?? []) as unknown as { id: string }[],
+    supabase
+  )) as unknown as DbLabourEntry[];
 
   // Resolve actor names in one round-trip.
   const uids = Array.from(
@@ -114,11 +129,13 @@ export async function addLabourEntry(input: {
 
   const { data: techRow, error: techErr } = await supabase
     .from("techs")
-    .select("*")
+    .select(TECH_COLUMNS)
     .eq("id", input.tech_id)
     .maybeSingle();
   if (techErr) throw new Error(`addLabourEntry/tech: ${techErr.message}`);
-  const tech = techRow as DbTech | null;
+  const tech = techRow
+    ? ((await withTechRates([techRow as unknown as { id: string }], supabase))[0] as unknown as DbTech)
+    : null;
   if (!tech) throw new Error("That tech no longer exists.");
   if (!tech.is_active)
     throw new Error("Can't log labour against an inactive tech.");
@@ -155,10 +172,10 @@ export async function addLabourEntry(input: {
   const { data, error } = await supabase
     .from("labour_entries")
     .insert(insert)
-    .select("*")
+    .select(LABOUR_COLUMNS)
     .single();
   if (error) throw new Error(`addLabourEntry: ${error.message}`);
-  return data as DbLabourEntry;
+  return (await withLabourCosts([data as unknown as { id: string }], supabase))[0] as unknown as DbLabourEntry;
 }
 
 /**
@@ -184,11 +201,13 @@ export async function updateLabourEntry(
 
   const { data: curRow, error: curErr } = await supabase
     .from("labour_entries")
-    .select("*")
+    .select(LABOUR_COLUMNS)
     .eq("id", id)
     .maybeSingle();
   if (curErr) throw new Error(`updateLabourEntry/load: ${curErr.message}`);
-  const cur = curRow as DbLabourEntry | null;
+  const cur = curRow
+    ? ((await withLabourCosts([curRow as unknown as { id: string }], supabase))[0] as unknown as DbLabourEntry)
+    : null;
   if (!cur) throw new Error("That labour entry no longer exists.");
 
   const fields: Record<string, unknown> = { updated_by: me?.id ?? null };
@@ -216,16 +235,21 @@ export async function updateLabourEntry(
     fields.cost_rate = nextRate;
     recompute = true;
   }
-  if (recompute) fields.amount = round2(nextHours * nextRate);
+  if (recompute) {
+    // The stored rate is unreadable without projects:viewCost — never recompute the
+    // amount from a missing rate (it would write 0).
+    if (nextRate == null) throw new Error("You don't have permission to see this entry's cost rate.");
+    fields.amount = round2(nextHours * nextRate);
+  }
 
   const { data, error } = await supabase
     .from("labour_entries")
     .update(fields)
     .eq("id", id)
-    .select("*")
+    .select(LABOUR_COLUMNS)
     .single();
   if (error) throw new Error(`updateLabourEntry: ${error.message}`);
-  return data as DbLabourEntry;
+  return (await withLabourCosts([data as unknown as { id: string }], supabase))[0] as unknown as DbLabourEntry;
 }
 
 /** Delete a labour entry. */
@@ -243,7 +267,9 @@ export async function deleteLabourEntry(id: string): Promise<boolean> {
 /**
  * Total labour cost per cost center for a project, as { [cost_center_id]: sum }.
  * A cheap sum of the persisted `amount` snapshots. Cost centers with no labour
- * are absent (callers treat missing as 0).
+ * are absent (callers treat missing as 0). PERM-GRANULAR-1 1d — the amounts come
+ * through the gate, so without projects:viewCost this is {}; callers that show it
+ * must redact (labour-actions returns null totals for that caller).
  */
 export async function sumLabourCostByCostCenter(
   projectId: string
@@ -254,12 +280,14 @@ export async function sumLabourCostByCostCenter(
 
   const { data, error } = await supabase
     .from("labour_entries")
-    .select("cost_center_id, amount")
+    .select("id, cost_center_id")
     .in("cost_center_id", ccIds);
   if (error) throw new Error(`sumLabourCostByCostCenter: ${error.message}`);
+  const withAmounts = await withLabourCosts((data ?? []) as { id: string; cost_center_id: string }[], supabase);
 
   const totals: Record<string, number> = {};
-  for (const r of (data ?? []) as { cost_center_id: string; amount: number }[]) {
+  for (const r of withAmounts) {
+    if (r.amount == null) continue;
     totals[r.cost_center_id] = round2(
       (totals[r.cost_center_id] ?? 0) + Number(r.amount ?? 0)
     );

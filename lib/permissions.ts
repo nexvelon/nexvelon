@@ -42,6 +42,11 @@ export type Action =
   | "viewCost"
   | "viewAll"
   | "manage"
+  // PERM-GRANULAR-1 1d — may CHANGE cost (a grid column). Checked today for
+  // projects only (projects:editCost: line unit cost, labour, margin snapshots);
+  // it needs viewCost as well. Admin + Accountant by default; Jay grants it per role
+  // or per person.
+  | "editCost"
   // SCOPE-5 — `records` only, and never a grid column (not in ALL_ACTIONS): the
   // company-wide level and the separate "see all service contracts" switch. Set
   // from the Record visibility control (lib/scope/record-level.ts). Admin is
@@ -87,6 +92,7 @@ export const ALL_ACTIONS: Action[] = [
   "viewCost",
   "viewAll",
   "manage",
+  "editCost",
 ];
 
 function full(): Permission[] {
@@ -161,6 +167,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "inventory", action: "viewCost" },
     { resource: "scheduling", action: "viewAll" },
     { resource: "clients", action: "edit" },
+    // PERM-GRANULAR-1 1d (Jay) — PMs see project cost but don't change it until
+    // granted projects:editCost.
+    { resource: "projects", action: "viewCost" },
   ],
 
   Technician: [
@@ -198,6 +207,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "quotes", action: "viewInternal" },
     { resource: "inventory", action: "viewCost" },
     { resource: "scheduling", action: "viewAll" },
+    // PERM-GRANULAR-1 1d (Jay) — project cost is Admin + Accountant: see and change.
+    { resource: "projects", action: "viewCost" },
+    { resource: "projects", action: "editCost" },
   ],
 
   ViewOnly: viewAll().filter(

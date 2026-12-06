@@ -49,6 +49,16 @@ vi.mock("@/lib/permissions/resolve", async (orig) => ({
   ...(await orig<typeof import("@/lib/permissions/resolve")>()),
   can: (await import("@/__tests__/helpers/role-can")).roleCan,
 }));
+// PERM-GRANULAR-1 1d — the gated cost reads, as a caller holding projects:viewCost +
+// editCost sees them (the mock database returns the full rows already). The gate
+// itself is covered by project-cost-gate.test.ts and the live SQL check.
+vi.mock("@/lib/permissions/project-cost", async (orig) => ({
+  ...(await orig<typeof import("@/lib/permissions/project-cost")>()),
+  projectCostGates: async () => ({ canSeeCost: true, canEditCost: true }),
+  withLineItemCosts: async (rows: unknown[]) => rows,
+  withLabourCosts: async (rows: unknown[]) => rows,
+  withTechRates: async (rows: unknown[]) => rows,
+}));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: () => makeSupabaseMock(resolve),
 }));

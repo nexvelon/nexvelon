@@ -62,7 +62,10 @@ type KindFilter = "all" | "part" | "labour";
 
 // Derived margin (SP-based) from a row's cost + price. No stored margin column —
 // margin is purely a function of unit_cost / unit_price (bugfix definition).
-function deriveMargin(unitCost: number, unitPrice: number): number {
+// PERM-GRANULAR-1 1d — unit_cost is null when the caller lacks projects:viewCost;
+// margin then can't be derived (null → "—", never a made-up 100 %).
+function deriveMargin(unitCost: number | null, unitPrice: number): number | null {
+  if (unitCost == null) return null;
   return unitPrice > 0 ? round2((1 - unitCost / unitPrice) * 100) : 0;
 }
 
@@ -71,8 +74,8 @@ function lineSell(li: DbJobLineItem): number {
     li.quantity * li.unit_price * (1 - (li.discount_pct || 0) / 100)
   );
 }
-function lineCost(li: DbJobLineItem): number {
-  return round2(li.quantity * li.unit_cost);
+function lineCost(li: DbJobLineItem): number | null {
+  return li.unit_cost == null ? null : round2(li.quantity * li.unit_cost);
 }
 
 export function JobLineItemsTab({
@@ -81,12 +84,15 @@ export function JobLineItemsTab({
   costCenters,
   canEdit,
   canViewFinancials,
+  canEditCost = false,
 }: {
   jobId: string;
   initialItems: DbJobLineItem[];
   costCenters: DbProjectCostCenter[];
   canEdit: boolean;
   canViewFinancials: boolean;
+  /** PERM-GRANULAR-1 1d — projects:editCost: may change unit cost. */
+  canEditCost?: boolean;
 }) {
   const router = useRouter();
   const [items, setItems] = useState<DbJobLineItem[]>(initialItems);
@@ -143,7 +149,8 @@ export function JobLineItemsTab({
     commit(li.id, { quantity: v }, { quantity: v });
 
   const editCost = (li: DbJobLineItem, v: number) => {
-    const margin = deriveMargin(li.unit_cost, li.unit_price);
+    if (!canEditCost) return;
+    const margin = deriveMargin(li.unit_cost, li.unit_price) ?? 0;
     const price = margin >= 100 ? v : round2(v / (1 - margin / 100));
     commit(li.id, { unit_cost: v, unit_price: price }, { unitCost: v, unitPrice: price });
   };
@@ -152,6 +159,7 @@ export function JobLineItemsTab({
     commit(li.id, { unit_price: v }, { unitPrice: v });
 
   const editMargin = (li: DbJobLineItem, m: number) => {
+    if (li.unit_cost == null) return; // margin needs the cost
     const price = m >= 100 ? li.unit_cost : round2(li.unit_cost / (1 - m / 100));
     commit(li.id, { unit_price: price }, { unitPrice: price });
   };
@@ -349,6 +357,7 @@ export function JobLineItemsTab({
                       li={li}
                       canEdit={canEdit}
                       canViewFinancials={canViewFinancials}
+                      canEditCost={canEditCost}
                       onQty={editQty}
                       onCost={editCost}
                       onPrice={editPrice}
@@ -470,6 +479,7 @@ function JobLineRow({
   li,
   canEdit,
   canViewFinancials,
+  canEditCost,
   onQty,
   onCost,
   onPrice,
@@ -484,6 +494,7 @@ function JobLineRow({
   li: DbJobLineItem;
   canEdit: boolean;
   canViewFinancials: boolean;
+  canEditCost: boolean;
   onQty: (li: DbJobLineItem, v: number) => void;
   onCost: (li: DbJobLineItem, v: number) => void;
   onPrice: (li: DbJobLineItem, v: number) => void;
@@ -568,13 +579,20 @@ function JobLineRow({
       </div>
 
       <div className="flex items-center justify-end gap-1">
-        <DiffPill current={li.unit_cost} quoted={li.quoted_unit_cost} money />
-        <CurrencyInput
-          value={li.unit_cost}
-          onChange={(v) => onCost(li, v)}
-          disabled={!canEdit}
-          className="h-7 w-full text-xs"
-        />
+        {li.unit_cost == null ? (
+          // PERM-GRANULAR-1 1d — no projects:viewCost: the cost isn't sent at all.
+          <span className="text-muted-foreground w-full text-right text-xs">—</span>
+        ) : (
+          <>
+            <DiffPill current={li.unit_cost} quoted={li.quoted_unit_cost} money />
+            <CurrencyInput
+              value={li.unit_cost}
+              onChange={(v) => onCost(li, v)}
+              disabled={!canEdit || !canEditCost}
+              className="h-7 w-full text-xs"
+            />
+          </>
+        )}
       </div>
 
       <div className="flex items-center justify-end gap-1">
@@ -594,18 +612,22 @@ function JobLineRow({
         className="h-7 text-xs"
       />
 
-      <CurrencyInput
-        value={margin}
-        onChange={(v) => onMargin(li, v)}
-        disabled={!canEdit}
-        className="h-7 text-xs"
-      />
+      {margin == null ? (
+        <span className="text-muted-foreground text-right text-xs">—</span>
+      ) : (
+        <CurrencyInput
+          value={margin}
+          onChange={(v) => onMargin(li, v)}
+          disabled={!canEdit}
+          className="h-7 text-xs"
+        />
+      )}
 
       <span className="text-brand-charcoal text-right text-xs font-semibold tabular-nums">
         {formatCurrency(lineSell(li))}
       </span>
       <span className="text-muted-foreground text-right text-xs tabular-nums">
-        {canViewFinancials ? formatCurrency(lineCost(li)) : "—"}
+        {canViewFinancials && lineCost(li) != null ? formatCurrency(lineCost(li) as number) : "—"}
       </span>
 
       {/* PROJ2-17 — per-line cost code. Uncoded lines still bucket by line_kind

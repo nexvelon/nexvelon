@@ -24,6 +24,7 @@ import {
 import { FolderTreeAttachments } from "@/components/modules/attachments/FolderTreeAttachments";
 import { getCurrentProfile } from "@/lib/auth/profile";
 import { hasPermission } from "@/lib/permissions";
+import { projectCostGates } from "@/lib/permissions/project-cost";
 import type { DbJobRollup } from "@/lib/api/project-cost-rollup";
 
 export const dynamic = "force-dynamic";
@@ -65,8 +66,11 @@ export default async function JobDetailPage({
 
   const role = me ? adaptRole(me.role) : null;
   const canEdit = !!role && hasPermission(role, "projects", "edit");
-  const canViewFinancials =
-    !!role && hasPermission(role, "financials", "edit");
+  // PERM-GRANULAR-1 1d — project cost is projects:viewCost / editCost, resolved
+  // per person (overrides honoured), the same switches the database enforces.
+  const costGates = await projectCostGates();
+  const canViewFinancials = !!role && costGates.canSeeCost;
+  const canEditCost = !!role && costGates.canEditCost;
 
   // The single-job rollup entry (contract/materials/labour/spent/margin/
   // invoiced/billed_pct/po_committed). Redact the financial legs when the caller
@@ -145,6 +149,7 @@ export default async function JobDetailPage({
       rollup={rollup}
       canEdit={canEdit}
       canViewFinancials={canViewFinancials}
+      canEditCost={canEditCost}
       costCenters={costCenters}
       invoices={invoices}
       purchaseOrders={purchaseOrders}

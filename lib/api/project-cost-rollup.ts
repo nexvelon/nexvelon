@@ -40,6 +40,7 @@ import "server-only";
 // lost unit shouldn't appear as spend on a ledger you'd defend in a margin review.
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { withLineItemCosts } from "@/lib/permissions/project-cost";
 import { round2 } from "@/lib/quote-helpers";
 import { sumLabourCostByCostCenter } from "@/lib/api/labour";
 import {
@@ -393,11 +394,17 @@ export async function getProjectCostRollup(
     const { data: liData, error: liErr } = await supabase
       .from("job_line_items")
       .select(
-        "job_id, line_kind, quantity, unit_cost, unit_price, discount_pct, quoted_quantity, quoted_unit_cost, quoted_unit_price, quoted_discount_pct"
+        "id, job_id, line_kind, quantity, unit_price, discount_pct, quoted_quantity, quoted_unit_price, quoted_discount_pct"
       )
       .in("job_id", jobIds);
     if (liErr) throw new Error(`getProjectCostRollup/lineItems: ${liErr.message}`);
-    for (const raw of (liData ?? []) as Array<
+    // PERM-GRANULAR-1 1d — cost through the gate (null without projects:viewCost; the
+    // actions then redact every cost leg for that caller anyway).
+    const withCosts = await withLineItemCosts(
+      (liData ?? []) as unknown as { id: string }[],
+      supabase
+    );
+    for (const raw of withCosts as unknown as Array<
       JobLineVarianceInput & { job_id: string }
     >) {
       const list = linesByJob.get(raw.job_id) ?? [];

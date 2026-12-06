@@ -54,7 +54,7 @@ import type { ProjectCostRollup } from "@/lib/api/project-cost-rollup";
 import type { DbProjectCostCenter, DbTech } from "@/lib/types/database";
 import { isRefusal } from "@/lib/permissions/refusal";
 
-const EMPTY_LABOUR: ProjectLabour = { entries: {}, totals: {} };
+const EMPTY_LABOUR: ProjectLabour = { entries: {}, totals: null, canSeeCost: false, canEditCost: false };
 
 const OPCO_LABEL: Record<string, string> = {
   integrated_solutions: "Integrated",
@@ -431,9 +431,9 @@ export function ProjectDetailView({
                       name: cc.name,
                     }}
                     entries={labour.entries[cc.id] ?? []}
-                    total={labour.totals[cc.id] ?? 0}
+                    total={labour.totals ? labour.totals[cc.id] ?? 0 : null}
                     techs={techs}
-                    canEdit={canInvoice}
+                    canEdit={labour.canEditCost}
                     onChanged={onLabourChanged}
                   />
                 </li>
