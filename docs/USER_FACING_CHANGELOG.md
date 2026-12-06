@@ -116,6 +116,16 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Permissions — changing quote cost has its own switch (PERM-GRANULAR-1, Step 2.3)
+
+- Changing a quote line's cost or margin now needs **Quotes → editCost** (plus Quotes →
+  viewMargin). Before, anyone who could edit a quote and see its margin could change it.
+- Project Managers hold it, so nothing changes for them. Someone who can see margin but
+  not change cost can still edit the quote: cost stays as stored, and margin
+  recalculates from their selling price.
+- Sales Reps are unchanged. They don't see cost, and existing costs are kept when they
+  save.
+
 ### Permissions — changing inventory cost has its own switch (PERM-GRANULAR-1, Step 2.2)
 
 - Changing a part's default cost, a stock lot's unit cost, the cost on a manual or

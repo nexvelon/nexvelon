@@ -328,7 +328,14 @@ export async function upsertQuoteAction(
     // real cost/margin/internal fields; restore them from `prior` so their save
     // cannot clobber the blob with the nulls we sent them.
     const gates = await resolveFieldGates();
-    quote = await restoreRedactedQuoteFields(quote, prior, gates);
+    // PERM-GRANULAR-1 Step 2.3 — seeing cost/margin (quotes:viewMargin) and changing it
+    // (quotes:editCost) are separate switches. A caller who can see but not change cost
+    // gets the same restore-on-save as one who can't see it.
+    const canEditQuoteCost = gates.quoteMargin && (await can("quotes", "editCost"));
+    quote = await restoreRedactedQuoteFields(quote, prior, {
+      quoteMargin: canEditQuoteCost,
+      quoteInternal: gates.quoteInternal,
+    });
 
     // RECUR-2 — the contract link is SERVER-OWNED: only the conversion action sets
     // it. A builder save can neither forge one nor erase an existing one, and a

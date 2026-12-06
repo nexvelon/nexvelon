@@ -352,7 +352,13 @@ Each line is scoped to a single Claude Code paste.
         - PM and Warehouse +editCost; matrix 326 → 328, audit 132 → 134.
         - The form fields aren't disabled yet for people without editCost; the server
           ignores what they send.
-      - Still to split: quote cost/margin edits (`quotes:editCost`);
+      - **2.3 (migration 0156):** changing quote line cost / margin is `quotes:editCost`
+        (+viewMargin). It uses the SEC-1 restore-on-save for anyone without it.
+        - PM +editCost; matrix 328 → 329, audit 134 → 135.
+        - **Open, needs Jay's decision:** a brand-new non-product quote line from someone
+          who can't see cost (Sales Rep) still keeps the cost the builder sent. Today that
+          is a hidden default; there is no catalog cost to take instead.
+      - Still to split:
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote
         margin, deposits, holdback and bills.

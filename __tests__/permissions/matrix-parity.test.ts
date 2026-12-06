@@ -75,11 +75,12 @@ describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
     // projects:editCost, ProjectManager projects:viewCost → 327; corrected by 0153
     // (PM viewCost and Accountant editCost removed) → 325. Step 2 (0154) +Accountant
     // financials:viewCost (split from financials:edit) → 326. Step 2.2 (0155) +PM and
-    // Warehouse inventory:editCost (split from inventory:edit/create) → 328.
-    expect(granted).toBe(328);
+    // Warehouse inventory:editCost (split from inventory:edit/create) → 328. Step 2.3
+    // (0156) +PM quotes:editCost (split from quotes:edit) → 329.
+    expect(granted).toBe(329);
   });
 
-  it("the seeded matrix's granted count also equals 328 (PERM-GRANULAR-1 Step 2.2, 0155)", () => {
+  it("the seeded matrix's granted count also equals 329 (PERM-GRANULAR-1 Step 2.3, 0156)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -88,6 +89,6 @@ describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(328);
+    expect(dbGranted).toBe(329);
   });
 });

@@ -8,7 +8,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import type { Quote } from "@/lib/types";
 
 const h = vi.hoisted(() => ({
-  gates: { viewMargin: false, viewInternal: false },
+  gates: { viewMargin: false, viewInternal: false } as { viewMargin: boolean; viewInternal: boolean; editCost?: boolean },
   prior: null as Quote | null,
   saved: undefined as unknown, // captures the quote handed to upsertQuote
   productCost: 90 as number | null, // getProductRowById default_unit_cost
@@ -20,6 +20,8 @@ vi.mock("@/lib/permissions/resolve", () => ({
   can: async (resource: string, action: string) => {
     if (resource === "quotes" && action === "viewMargin") return h.gates.viewMargin;
     if (resource === "quotes" && action === "viewInternal") return h.gates.viewInternal;
+    // PERM-GRANULAR-1 2.3 — changing cost is its own switch; defaults to the margin flag.
+    if (resource === "quotes" && action === "editCost") return h.gates.editCost ?? h.gates.viewMargin;
     // PERM-ENFORCE-1 — anything else (e.g. the module check) follows the role.
     return (await import("@/__tests__/helpers/role-can")).roleCan(resource, action);
   },
@@ -181,5 +183,17 @@ describe("upsertQuoteAction — SEC-1 write-preservation", () => {
     const saved = h.saved as Quote;
     expect(saved.sections![0].items[0].unitCost).toBe(77);
     expect(saved.sections![0].items[0].margin).toBe(33);
+  });
+
+  // PERM-GRANULAR-1 Step 2.3 — sees cost (viewMargin) but may not change it (no editCost).
+  it("a caller who can SEE but not CHANGE cost gets the stored cost back", async () => {
+    h.gates = { viewMargin: true, viewInternal: true, editCost: false };
+    const incoming = priorQuote();
+    const priorCost = incoming.sections![0].items[0].unitCost;
+    incoming.sections![0].items[0].unitCost = 77; // attempted cost change
+    await upsertQuoteAction(incoming);
+    const saved = h.saved as Quote;
+    expect(saved.sections![0].items[0].unitCost).toBe(priorCost);
+    expect(saved.sections![0].items[0].unitCost).not.toBe(77);
   });
 });
