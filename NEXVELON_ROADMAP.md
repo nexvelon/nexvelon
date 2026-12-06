@@ -345,8 +345,14 @@ Each line is scoped to a single Claude Code paste.
 
         Accountant +financials:viewCost; matrix 325 → 326, audit 131 → 132. Nobody gains or
         loses anything.
-      - Still to split: quote cost/margin edits (`quotes:editCost`); inventory and PO cost
-        edits (`inventory:editCost`, which also fixes a blank-overwrite of product cost);
+      - **2.2 (migration 0155):** changing inventory / PO cost is `inventory:editCost`
+        (+viewCost), split from inventory:edit / create / delete.
+        - Restore-on-save in `lib/permissions/inventory-cost.ts`; this fixes the blank
+          overwrite of a product's cost.
+        - PM and Warehouse +editCost; matrix 326 → 328, audit 132 → 134.
+        - The form fields aren't disabled yet for people without editCost; the server
+          ignores what they send.
+      - Still to split: quote cost/margin edits (`quotes:editCost`);
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote
         margin, deposits, holdback and bills.

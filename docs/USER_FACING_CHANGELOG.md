@@ -116,6 +116,18 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Permissions — changing inventory cost has its own switch (PERM-GRANULAR-1, Step 2.2)
+
+- Changing a part's default cost, a stock lot's unit cost, the cost on a manual or
+  received lot, or a purchase-order line's cost now needs **Inventory → editCost** (plus
+  Inventory → viewCost). Before, it came with Inventory → edit / create.
+- Admin, Project Managers and Warehouse hold it, the same people who could change these
+  costs before. Turn it off for a role or one person to let them edit parts, stock and
+  POs without changing what anything costs.
+- Fixed: someone who could edit a part but not see its cost used to wipe the part's
+  default cost on save. The stored cost is now kept. For people without editCost, PO
+  lines keep their saved cost and new lines and lots take the part's default cost.
+
 ### Permissions — seeing financial figures is separate from changing them (PERM-GRANULAR-1, Step 2)
 
 - Seeing company P&L, margin, profitability, the business snapshot, HST / ITC, T5018 and

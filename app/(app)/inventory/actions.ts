@@ -2,6 +2,7 @@
 import { requireModule, requireAnyModule } from "@/lib/permissions/module-access";
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
+import { inventoryCostGates, defaultCostOrZero } from "@/lib/permissions/inventory-cost";
 
 // INV-2b — server actions for product catalog CRUD. Mirrors the
 // clients/actions.ts shape: uniform ActionResult so client callers can toast
@@ -398,7 +399,9 @@ export async function createProductAction(
 ): Promise<ActionResult<{ id: string }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "create" }); if (__gate) return __gate; }
   try {
-    const product = await createProduct(input);
+    // PERM-GRANULAR-1 2.2 — setting a cost needs inventory:editCost.
+    const { canEditCost } = await inventoryCostGates();
+    const product = await createProduct(canEditCost ? input : { ...input, default_unit_cost: null });
     await logActivity("inventory", product.id, "create", {});
     revalidatePath("/inventory");
     return { ok: true, data: { id: product.id } };
@@ -417,6 +420,13 @@ export async function updateProductAction(
     const before = await getProductRowById(id);
     if (!before) return { ok: false, error: "Product not found" };
 
+    // PERM-GRANULAR-1 2.2 — restore-on-save: without inventory:editCost the stored cost
+    // is kept (a redacted form sends null, which used to blank the real cost).
+    const { canEditCost } = await inventoryCostGates();
+    if (!canEditCost && "default_unit_cost" in patch) {
+      patch = { ...patch };
+      delete patch.default_unit_cost;
+    }
     const product = await updateProduct(id, patch);
 
     const changes = computeChanges(
@@ -463,7 +473,11 @@ export async function importProductsAction(
 ): Promise<ActionResult<{ created: number; skipped: string[] }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "create" }); if (__gate) return __gate; }
   try {
-    const { created, createdIds, skipped } = await bulkCreateProducts(rows);
+    // PERM-GRANULAR-1 2.2 — imported costs need inventory:editCost.
+    const { canEditCost } = await inventoryCostGates();
+    const { created, createdIds, skipped } = await bulkCreateProducts(
+      canEditCost ? rows : rows.map((r) => ({ ...r, default_unit_cost: null }))
+    );
     for (const id of createdIds) {
       await logActivity("inventory", id, "create", {
         via: { from: null, to: "import" },
@@ -497,7 +511,12 @@ export async function addManualStockAction(
   try {
     const denied = await requireInventoryAdmin();
     if (denied) return { ok: false, error: denied };
-    const result = await addManualStock(productId, input);
+    // PERM-GRANULAR-1 2.2 — the lot cost is the caller's only with inventory:editCost.
+    const { canEditCost } = await inventoryCostGates();
+    const result = await addManualStock(
+      productId,
+      canEditCost ? input : { ...input, unit_cost: await defaultCostOrZero(productId) }
+    );
     await logActivity("inventory", productId, "update", {
       manual_stock_added: { from: null, to: result.id },
     });
@@ -537,7 +556,12 @@ export async function receiveStockAction(
 ): Promise<ActionResult<{ created: number }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
-    const result = await receiveStock(productId, input);
+    // PERM-GRANULAR-1 2.2 — the lot cost is the caller's only with inventory:editCost.
+    const { canEditCost } = await inventoryCostGates();
+    const result = await receiveStock(
+      productId,
+      canEditCost ? input : { ...input, unit_cost: await defaultCostOrZero(productId) }
+    );
     await logActivity("inventory", productId, "update", {
       received: { from: null, to: result.created },
     });
@@ -556,6 +580,12 @@ export async function updateStockUnitAction(
 ): Promise<ActionResult<{ id: string }>> {
   /* PERM-ENFORCE-1 */ { const __gate = await requireModule("inventory", { resource: "inventory", action: "edit" }); if (__gate) return __gate; }
   try {
+    // PERM-GRANULAR-1 2.2 — restore-on-save for the lot cost.
+    const { canEditCost } = await inventoryCostGates();
+    if (!canEditCost && "unit_cost" in patch) {
+      patch = { ...patch };
+      delete patch.unit_cost;
+    }
     await updateStockUnit(unitId, patch);
     await logActivity("inventory", productId, "update", {
       unit: { from: null, to: unitId },
