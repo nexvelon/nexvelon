@@ -51,17 +51,17 @@ beforeEach(() => {
   h.profile = { id: "u1", role: "Admin", status: "Active" };
 });
 
-describe("cost-seam gate (financials:edit)", () => {
-  it("Admin and Accountant can convert / unconvert", async () => {
-    for (const role of ["Admin", "Accountant"]) {
-      h.profile = { id: "u1", role, status: "Active" };
-      expect((await convertBookingToLabourAction({ assignmentId: "a1" })).ok).toBe(true);
-      expect((await unconvertBookingAction("a1")).ok).toBe(true);
-    }
+// PERM-GRANULAR-1 1d — converting creates project cost: projects:editCost (+viewCost),
+// Admin only by default (Jay, 0153). Accountants see cost but don't change it.
+describe("cost-seam gate (projects:editCost)", () => {
+  it("Admin can convert / unconvert", async () => {
+    h.profile = { id: "u1", role: "Admin", status: "Active" };
+    expect((await convertBookingToLabourAction({ assignmentId: "a1" })).ok).toBe(true);
+    expect((await unconvertBookingAction("a1")).ok).toBe(true);
   });
 
-  it("Technician and ProjectManager (no financials:edit) cannot convert", async () => {
-    for (const role of ["Technician", "ProjectManager"]) {
+  it("Technician, ProjectManager and Accountant (no projects:editCost) cannot convert", async () => {
+    for (const role of ["Technician", "ProjectManager", "Accountant"]) {
       h.profile = { id: "u1", role, status: "Active" };
       expect((await convertBookingToLabourAction({ assignmentId: "a1" })).ok).toBe(false);
       expect((await unconvertBookingAction("a1")).ok).toBe(false);

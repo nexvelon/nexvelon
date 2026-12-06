@@ -1,9 +1,11 @@
 // PERM-GRANULAR-1 (1d) — project cost is gated in the database (migration 0152).
 //
-// Jay (2026-12-05): "Admin + Accountant only, and PM can view but not change, until I
-// allow PM" — every part grantable per role and per person:
-//   projects:viewCost → see project cost   (Admin, Accountant, ProjectManager)
-//   projects:editCost → change it          (Admin, Accountant; needs viewCost too)
+// Jay (2026-12-05, clarified — migration 0153): viewing and changing cost are TWO
+// switches, both grantable per role and per person, both audited:
+//   projects:viewCost → see project cost   (Admin, Accountant)
+//   projects:editCost → change it          (Admin only; needs viewCost too)
+// Project Managers get neither by default; granted viewCost later, they still can't
+// change cost until editCost is granted separately.
 //
 // The behaviour is proven live by supabase/tests/perm_granular_1_project_cost_check.sql
 // (120 checks, six people incl. a per-person grant and a per-person deny). This file
@@ -75,14 +77,12 @@ describe("the two switches", () => {
     expect(ALL_ACTIONS).toContain("editCost");
   });
 
-  it("role baselines: Admin + Accountant see and change; PM sees only; others neither", () => {
-    for (const r of ["Admin", "Accountant"] as const) {
-      expect(hasPermission(r, "projects", "viewCost")).toBe(true);
-      expect(hasPermission(r, "projects", "editCost")).toBe(true);
-    }
-    expect(hasPermission("ProjectManager", "projects", "viewCost")).toBe(true);
-    expect(hasPermission("ProjectManager", "projects", "editCost")).toBe(false);
-    for (const r of ["SalesRep", "Technician", "Subcontractor", "ViewOnly", "Warehouse"] as const) {
+  it("role baselines: Admin sees and changes; Accountant only sees; everyone else neither", () => {
+    expect(hasPermission("Admin", "projects", "viewCost")).toBe(true);
+    expect(hasPermission("Admin", "projects", "editCost")).toBe(true);
+    expect(hasPermission("Accountant", "projects", "viewCost")).toBe(true);
+    expect(hasPermission("Accountant", "projects", "editCost")).toBe(false);
+    for (const r of ["ProjectManager", "SalesRep", "Technician", "Subcontractor", "ViewOnly", "Warehouse"] as const) {
       expect(hasPermission(r, "projects", "viewCost")).toBe(false);
       expect(hasPermission(r, "projects", "editCost")).toBe(false);
     }
@@ -196,7 +196,7 @@ describe("every read of a gated table names its columns, without the cost ones",
         const onServiceRole = text.slice(Math.max(0, i - 80), i).includes("createAdminClient()");
         if (sel && !onServiceRole) {
           const arg = sel[1].trim();
-          const literal = arg.match(/^["'`](.*)["'`]$/s)?.[1];
+          const literal = arg.match(/^["'`]([\s\S]*)["'`]$/)?.[1];
           if (literal !== undefined && (literal.includes("*") || GATED[table].test(literal))) {
             offenders.push(`${f.replace(ROOT + "/", "")}: select(${arg})`);
           }
@@ -211,6 +211,18 @@ describe("every read of a gated table names its columns, without the cost ones",
     expect(LINE_ITEM_COLUMNS).not.toMatch(GATED.job_line_items);
     expect(LABOUR_COLUMNS).not.toMatch(GATED.labour_entries);
     expect(TECH_COLUMNS).not.toMatch(GATED.techs);
+  });
+});
+
+describe("migration 0153 — the clarified defaults", () => {
+  const fix = readFileSync(join(ROOT, "supabase/migrations/0153_project_cost_defaults.sql"), "utf8");
+  it("removes PM viewCost and Accountant editCost, audited, and nothing else", () => {
+    expect(fix).toMatch(/DELETE FROM public\.role_permission_matrix\s+WHERE \(role, resource, action\) IN \(\('ProjectManager', 'projects', 'viewCost'\),\s+\('Accountant', 'projects', 'editCost'\)\);/);
+    expect(fix.match(/'role_baseline_revoke'/g)).toHaveLength(2);
+    expect(fix).toContain("IF v_n <> 2 THEN RAISE EXCEPTION '0153: expected 2 audit rows");
+    const code = fix.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+    expect(code.match(/DELETE FROM/g)).toHaveLength(1);
+    expect(code).not.toMatch(/\bUPDATE public\.|\bALTER TABLE\b|INSERT INTO public\.role_permission_matrix/);
   });
 });
 
