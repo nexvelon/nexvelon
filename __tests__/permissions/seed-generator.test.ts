@@ -8,17 +8,18 @@ import { grantedMatrixRows, buildGrantedMatrix, matrixHasPermission } from "@/li
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 
 describe("grantedMatrixRows", () => {
-  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage; Step 3 (0158) +6 sites:view, +3 Warehouse stock tasks, +3 records, −10 Warehouse/Accountant)", () => {
+  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage; Step 3 (0158) +6 sites:view, +3 Warehouse stock tasks, +3 records, −10 Warehouse/Accountant; 0159 +2 Admin stock switches)", () => {
     const rows = grantedMatrixRows();
-    expect(rows).toHaveLength(339);
+    expect(rows).toHaveLength(341);
     // No duplicate (role,resource,action) — the DB PK requires uniqueness.
     const keys = new Set(rows.map((r) => `${r.role}:${r.resource}:${r.action}`));
-    expect(keys.size).toBe(339);
+    expect(keys.size).toBe(341);
   });
 
-  it("Admin = full() = every resource × every action (216 rows)", () => {
+  it("Admin = full() = every APPLICABLE resource × action (218 rows)", () => {
     const admin = grantedMatrixRows().filter((r) => r.role === "Admin");
-    expect(admin).toHaveLength(18 * 12); // 18 resources × 12 actions (NAV-1 +5, SCOPE-2 +records, SCOPE-3 +sites, 1d +editCost)
+    // 18 resources × 12 general actions, + the 2 Inventory-only stock switches (0159).
+    expect(admin).toHaveLength(18 * 12 + 2);
   });
 
   it("expands viewAll()/crud() correctly for SalesRep", () => {

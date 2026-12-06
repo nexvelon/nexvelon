@@ -47,6 +47,11 @@ export type Action =
   // it needs viewCost as well. Admin only by default; Jay grants it per role or per
   // person.
   | "editCost"
+  // PERM-GRANULAR-1 Step 3 addendum (Jay) — stock tasks, Inventory only (see
+  // ACTION_RESOURCES): add or remove stock manually / reverse a received PO. Each records
+  // who, when and a mandatory reason (stock_adjustments, migration 0159).
+  | "adjustStock"
+  | "reverseReceipt"
   // SCOPE-5 — `records` only, and never a grid column (not in ALL_ACTIONS): the
   // company-wide level and the separate "see all service contracts" switch. Set
   // from the Record visibility control (lib/scope/record-level.ts). Admin is
@@ -93,11 +98,29 @@ export const ALL_ACTIONS: Action[] = [
   "viewAll",
   "manage",
   "editCost",
+  "adjustStock",
+  "reverseReceipt",
 ];
+
+/**
+ * Grid columns that only mean something for some resources. Every other action applies
+ * to every resource. The permission grids show "—" for a cell that doesn't apply, and
+ * no role (Admin included) is seeded with one.
+ */
+export const ACTION_RESOURCES: Partial<Record<Action, Resource[]>> = {
+  adjustStock: ["inventory"],
+  reverseReceipt: ["inventory"],
+};
+
+/** Does this grid cell mean anything? */
+export function isApplicableCell(resource: Resource, action: Action): boolean {
+  const only = ACTION_RESOURCES[action];
+  return !only || only.includes(resource);
+}
 
 function full(): Permission[] {
   return ALL_RESOURCES.flatMap((r) =>
-    ALL_ACTIONS.map((a) => ({ resource: r, action: a }))
+    ALL_ACTIONS.filter((a) => isApplicableCell(r, a)).map((a) => ({ resource: r, action: a }))
   );
 }
 
@@ -262,10 +285,11 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "inventory", action: "viewCost" },
     // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit/create.
     { resource: "inventory", action: "editCost" },
-    // Step 3b — delete parts, add stock manually, reverse a received PO: three switches.
+    // Step 3 addendum (0159) — delete a part, add or remove stock manually, reverse a
+    // received PO: three named switches Jay can take away one at a time.
     { resource: "inventory", action: "delete" },
-    { resource: "inventory", action: "manage" },
-    { resource: "purchaseOrders", action: "delete" },
+    { resource: "inventory", action: "adjustStock" },
+    { resource: "inventory", action: "reverseReceipt" },
     { resource: "records", action: "viewCompany" },
   ],
 };

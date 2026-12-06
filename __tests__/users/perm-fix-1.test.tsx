@@ -47,7 +47,7 @@ import { RolesTab } from "@/components/modules/users/Tabs";
 import { RoleBaselineEditor } from "@/components/modules/users/RoleBaselineEditor";
 import UsersView from "@/app/(app)/users/UsersView";
 import { inviteUserAction } from "@/app/(app)/users/actions";
-import { ALL_ROLES, ALL_RESOURCES, ALL_ACTIONS } from "@/lib/permissions";
+import { ALL_ROLES, ALL_RESOURCES, ALL_ACTIONS, isApplicableCell } from "@/lib/permissions";
 import {
   INVITABLE_ROLES,
   NAME_ONLY_ROLES,
@@ -77,7 +77,8 @@ const LIVE = [profile("jay", "Admin"), profile("rep", "SalesRep")];
 
 beforeEach(() => {
   // The enforced matrix as seeded: Admin has every cell, Sales Rep a handful.
-  const all = ALL_RESOURCES.flatMap((r) => ALL_ACTIONS.map((a) => `${r}:${a}`));
+  // Only cells that apply (the 0159 stock switches are Inventory-only).
+  const all = ALL_RESOURCES.flatMap((r) => ALL_ACTIONS.filter((a) => isApplicableCell(r, a)).map((a) => `${r}:${a}`));
   h.matrix = Object.fromEntries(ALL_ROLES.map((r) => [r, r === "Admin" ? all : r === "SalesRep" ? all.slice(0, 12) : []]));
   h.setRoleBaselineAction.mockClear();
   h.inviteUserAdmin.mockClear();
@@ -124,7 +125,7 @@ describe("one role list", () => {
 
   it("the Roles tab shows the same roles, in the same order", async () => {
     render(<RolesTab realUsers={LIVE} onEdit={() => {}} />);
-    await screen.findAllByText(/of 216 permissions granted/);
+    await screen.findAllByText(/of 218 permissions granted/);
     const headings = screen.getAllByRole("heading", { level: 3 }).map((e) => e.textContent);
     expect(headings.slice(0, REAL_ROLES.length)).toEqual(INVITABLE_ROLES.map((r) => r.label));
   });
@@ -154,8 +155,8 @@ describe("one role list", () => {
 describe("Roles tab shows the enforced matrix and real controls only", () => {
   it("permission counts come from the enforced matrix, not the old 78-item catalog", async () => {
     render(<RolesTab realUsers={LIVE} onEdit={() => {}} />);
-    expect(await screen.findByText("216 of 216 permissions granted")).toBeTruthy();
-    expect(screen.getByText("12 of 216 permissions granted")).toBeTruthy();
+    expect(await screen.findByText("218 of 218 permissions granted")).toBeTruthy();
+    expect(screen.getByText("12 of 218 permissions granted")).toBeTruthy();
     expect(screen.queryByText(/\/ 78/)).toBeNull();
   });
 

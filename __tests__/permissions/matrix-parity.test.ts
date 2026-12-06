@@ -36,18 +36,20 @@ const ACTIONS: Action[] = [
   "viewMargin", "viewInternal", "viewCost", "viewAll", "manage",
   // PERM-GRANULAR-1 1d (0152) — may change cost (projects:editCost is the one checked).
   "editCost",
+  // PERM-GRANULAR-1 Step 3 addendum (0159) — Inventory-only stock tasks.
+  "adjustStock", "reverseReceipt",
 ];
 
 // The matrix as PERM-2 will resolve it — built from the same seed generator the
 // migration's INSERTs came from (so DB rows === this map by construction).
 const matrix = buildGrantedMatrix();
 
-describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
-  it("enumerates exactly 8 × 18 × 12 = 1728 triples", () => {
+describe("2016-triple parity: FRESH seed === static matrix (8 roles)", () => {
+  it("enumerates exactly 8 × 18 × 14 = 2016 triples", () => {
     expect(ROLES).toHaveLength(8);
     expect(RESOURCES).toHaveLength(18);
-    expect(ACTIONS).toHaveLength(12);
-    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(1728);
+    expect(ACTIONS).toHaveLength(14);
+    expect(ROLES.length * RESOURCES.length * ACTIONS.length).toBe(2016);
   });
 
   it("every (role, resource, action) decision is identical", () => {
@@ -80,10 +82,12 @@ describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
     // subcontractors:viewCost, +PM subcontractors:editCost, +PM/Warehouse vendors:manage → 337.
     // Step 3 (0158) +6 sites:view (split from clients:view), +3 Warehouse stock tasks,
     // −10 Warehouse/Accountant removals (Jay's target); records:* aren't grid cells → 336.
-    expect(granted).toBe(336);
+    // Step 3 addendum (0159) +Admin adjustStock / reverseReceipt; Warehouse's
+    // inventory:manage + purchaseOrders:delete moved to the named switches → 338.
+    expect(granted).toBe(338);
   });
 
-  it("the seeded matrix's granted count also equals 336 (PERM-GRANULAR-1 Step 3, 0158)", () => {
+  it("the seeded matrix's granted count also equals 338 (PERM-GRANULAR-1 Step 3 addendum, 0159)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -92,6 +96,6 @@ describe("1728-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(336);
+    expect(dbGranted).toBe(338);
   });
 });

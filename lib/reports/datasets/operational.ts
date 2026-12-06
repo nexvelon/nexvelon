@@ -11,6 +11,7 @@ import type { LabourUtilizationReport } from "@/lib/api/reports/labour-utilizati
 import type { VendorSpendReport } from "@/lib/api/reports/vendor-spend";
 import type { InventoryReportData } from "@/lib/api/products";
 import type { BusinessSnapshot } from "@/lib/api/reports/business-snapshot";
+import type { StockAdjustment } from "@/lib/api/stock-adjustments";
 
 const asOfMeta = () => ({ label: "As of", value: formatCell(businessDateISO(), "date") });
 
@@ -135,6 +136,48 @@ export function inventoryValuationDataset(data: InventoryReportData): ReportData
       value: data.totalValuation != null ? round2(data.totalValuation) : null,
     },
     filename: `nexvelon-inventory-valuation-${businessDateISO()}`,
+  };
+}
+
+// ─── Stock adjustments (PERM-GRANULAR-1) ─────────────────────────────────────
+// Every manual stock add, manual removal and received-PO reversal — the actions that
+// can make stock disappear — with who did it, when, and the reason they had to give.
+
+const ADJUSTMENT_KIND: Record<StockAdjustment["kind"], string> = {
+  manual_add: "Added manually",
+  manual_remove: "Removed manually",
+  receipt_reversal: "Receipt reversed",
+};
+
+export function stockAdjustmentsDataset(
+  rows: StockAdjustment[],
+  range: { from?: string | null; to?: string | null } = {}
+): ReportDataset {
+  return {
+    title: "Stock adjustments",
+    subtitle: "Manual adds, manual removals and received-PO reversals, with who, when and why.",
+    meta: [
+      range.from || range.to
+        ? { label: "Period", value: `${range.from ?? "…"} – ${range.to ?? "…"}` }
+        : asOfMeta(),
+    ],
+    columns: [
+      { key: "when", label: "When", kind: "text" },
+      { key: "who", label: "Who", kind: "text" },
+      { key: "part", label: "Part", kind: "text" },
+      { key: "what", label: "What", kind: "text" },
+      { key: "qty", label: "Qty", kind: "number" },
+      { key: "reason", label: "Reason", kind: "text" },
+    ],
+    rows: rows.map((a) => ({
+      when: new Date(a.created_at).toLocaleString("en-CA", { timeZone: "America/Toronto" }),
+      who: a.actor_name ?? "",
+      part: a.product_label ?? "",
+      what: ADJUSTMENT_KIND[a.kind] + (a.po_number ? ` (PO ${a.po_number})` : ""),
+      qty: Number(a.quantity),
+      reason: a.reason,
+    })),
+    filename: `nexvelon-stock-adjustments-${range.from && range.to ? `${range.from}_${range.to}` : businessDateISO()}`,
   };
 }
 

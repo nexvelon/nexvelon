@@ -25,6 +25,7 @@ export type SavedReportKey =
   | "labour-utilization"
   | "vendor-spend"
   | "inventory-valuation"
+  | "stock-adjustments"
   | "business-snapshot";
 
 /** What a report's parameters look like. */
@@ -57,6 +58,8 @@ export const REPORT_CATALOG: Record<SavedReportKey, CatalogEntry> = {
   pipeline: { key: "pipeline", title: "Sales pipeline", href: "/reports/pipeline", gate: { resource: "quotes", action: "view" }, params: "range" },
   "labour-utilization": { key: "labour-utilization", title: "Technician utilization", href: "/reports/utilization", gate: { resource: "scheduling", action: "view" }, params: "range" },
   "vendor-spend": { key: "vendor-spend", title: "Vendor spend", href: "/reports/vendor-spend", gate: { resource: "financials", action: "view" }, params: "range", limit: true },
+  // PERM-GRANULAR-1 — every manual add / removal / receipt reversal with who, when, why.
+  "stock-adjustments": { key: "stock-adjustments", title: "Stock adjustments", href: "/reports/stock-adjustments", gate: { resource: "inventory", action: "view" }, params: "range" },
   "inventory-valuation": { key: "inventory-valuation", title: "Inventory valuation", href: "/reports/inventory-valuation", gate: { resource: "inventory", action: "view" }, params: "none", pointInTime: true },
   "business-snapshot": { key: "business-snapshot", title: "Business snapshot", href: "/reports/business-snapshot", gate: { resource: "financials", action: "viewCost" }, params: "none", pointInTime: true },
 };

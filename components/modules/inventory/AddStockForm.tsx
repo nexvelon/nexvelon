@@ -52,6 +52,8 @@ export function AddStockForm({
   // Optional — blank by default; not force-stamped to today.
   const [acquiredAt, setAcquiredAt] = useState("");
   const [serials, setSerials] = useState("");
+  // PERM-GRANULAR-1 — a manual stock add records who, when and a MANDATORY reason.
+  const [reason, setReason] = useState("");
   const [pending, startTransition] = useTransition();
 
   const [locationOptions, setLocationOptions] = useState<string[]>([]);
@@ -77,6 +79,7 @@ export function AddStockForm({
     setLocation("");
     setAcquiredAt("");
     setSerials("");
+    setReason("");
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -109,8 +112,14 @@ export function AddStockForm({
       return;
     }
 
+    if (reason.trim().length < 3) {
+      toast.error("A reason is required — it is kept on the part's history.");
+      return;
+    }
+
     startTransition(async () => {
       const result = await addManualStockAction(productId, {
+        reason: reason.trim(),
         quantity: qty,
         unit_cost: cost,
         location: location.trim() || null,
@@ -211,6 +220,23 @@ export function AddStockForm({
               </p>
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label htmlFor="stock-reason">
+              Reason<span className="text-red-500"> *</span>
+            </Label>
+            <Textarea
+              id="stock-reason"
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Why is this stock being added without a PO?"
+              required
+            />
+            <p className="text-muted-foreground text-xs">
+              Kept on the part&apos;s history with your name and the time.
+            </p>
+          </div>
 
           <DialogFooter>
             <Button

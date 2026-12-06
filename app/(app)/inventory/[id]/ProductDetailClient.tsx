@@ -13,6 +13,8 @@
 // site-allocated rows still display their site name (read-only) and can still
 // be returned to stock. unit_cost is gated behind inventory:viewCost.
 
+import { StockAdjustmentsPanel } from "@/components/modules/inventory/StockAdjustmentsPanel";
+import type { StockAdjustment } from "@/lib/api/stock-adjustments";
 import { Fragment, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -98,6 +100,7 @@ export function ProductDetailClient({
   poHistory,
   locations,
   movements,
+  adjustments = [],
   currentLabels,
   invoices,
   categoryPath,
@@ -112,6 +115,8 @@ export function ProductDetailClient({
   })[];
   locations: DbStockLocation[];
   movements: DbStockMovement[];
+  /** PERM-GRANULAR-1 — manual adds / removals / receipt reversals, with who, when, why. */
+  adjustments?: StockAdjustment[];
   currentLabels: Record<string, string>;
   invoices: InvoiceListRow[];
   // POLISH-12 — resolved category-tree path (root→leaf names); [] when the part
@@ -126,8 +131,8 @@ export function ProductDetailClient({
   // PARTS-1: deleting a part is gated; the server action enforces the same.
   const canDelete = hasPermission(role, "inventory", "delete");
   // PERM-GRANULAR-1 Step 3b — each stock task is its own switch.
-  const canAddStock = hasPermission(role, "inventory", "manage");
-  const canReverseReceipt = hasPermission(role, "purchaseOrders", "delete");
+  const canAddStock = hasPermission(role, "inventory", "adjustStock");
+  const canReverseReceipt = hasPermission(role, "inventory", "reverseReceipt");
   // MOVE-1: moving/assigning stock is an operational op (Admin + PM).
   const canMove = hasPermission(role, "inventory", "edit");
   // SERIAL-1: serialized parts intake one row per unit, each with a serial.
@@ -304,10 +309,23 @@ export function ProductDetailClient({
     });
   };
 
+  // PERM-GRANULAR-1 — removing stock and reversing a receipt record who, when and a
+  // MANDATORY reason (shown on this part's history).
+  const askReason = (what: string): string | null => {
+    const r = window.prompt(`${what}\n\nReason (required — kept on this part's history):`);
+    if (r === null) return null;
+    if (r.trim().length < 3) {
+      toast.error("A reason is required (at least 3 characters).");
+      return null;
+    }
+    return r.trim();
+  };
+
   const removeUnit = (unitId: string) => {
-    if (!window.confirm("Delete this stock unit? This cannot be undone.")) return;
+    const reason = askReason("Delete this stock unit? This cannot be undone.");
+    if (!reason) return;
     startUnitAction(async () => {
-      const result = await deleteStockUnitAction(unitId, product.id);
+      const result = await deleteStockUnitAction(unitId, product.id, reason);
       if (!result.ok) {
         toast.error(result.error);
         return;
@@ -319,17 +337,15 @@ export function ProductDetailClient({
 
   // PART-DETAIL B2 (item 15): reverse a whole received PO (by its po_number).
   const removeReceivedPO = (poNumber: string) => {
-    if (
-      !window.confirm(
-        `Reverse the entire received PO ${poNumber}?\n\nThis removes all in-stock units from that receipt and resets the PO's received quantities. If any units are already allocated, consumed, or retired, the action is blocked.`
-      )
-    ) {
-      return;
-    }
+    const reason = askReason(
+      `Reverse the entire received PO ${poNumber}?\n\nThis removes all in-stock units from that receipt and resets the PO's received quantities. If any units are already allocated, consumed, or retired, the action is blocked.`
+    );
+    if (!reason) return;
     startUnitAction(async () => {
       const result = await deleteReceivedPurchaseOrderAction(
         poNumber,
-        product.id
+        product.id,
+        reason
       );
       if (!result.ok) {
         toast.error(result.error);
@@ -872,13 +888,17 @@ export function ProductDetailClient({
                                               )}
                                             </>
                                           )}
-                                          <DropdownMenuSeparator />
+                                          {canAddStock && (
+                                          <>
+                                            <DropdownMenuSeparator />
                                           <DropdownMenuItem
                                             className="text-red-600 focus:text-red-700"
                                             onClick={() => removeUnit(s.id)}
                                           >
                                             Delete unit
                                           </DropdownMenuItem>
+                                          </>
+                                          )}
                                           {canReverseReceipt && s.po_number && (
                                             <DropdownMenuItem
                                               className="text-red-600 focus:text-red-700"
@@ -1085,6 +1105,9 @@ export function ProductDetailClient({
         productId={product.id}
         partLabel={product.master_part_number ?? product.sku}
       />
+
+      {/* PERM-GRANULAR-1: manual adds, removals and receipt reversals — who, when, why. */}
+      <StockAdjustmentsPanel adjustments={adjustments} />
 
       {/* INV-9-3: pickup slips that issued this product. */}
       <PickupSlipsPanel productId={product.id} />

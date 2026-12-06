@@ -35,8 +35,10 @@ import {
   labourUtilizationDataset,
   vendorSpendDataset,
   inventoryValuationDataset,
+  stockAdjustmentsDataset,
   businessSnapshotDataset,
 } from "@/lib/reports/datasets/operational";
+import { listStockAdjustments } from "@/lib/api/stock-adjustments";
 import { OPCO_FILTER_OPTIONS, type SavedReportKey } from "@/lib/reports/catalog";
 import type { ReportDataset } from "@/lib/reports/dataset";
 import type { ResolvedReportParams } from "@/lib/reports/saved-params";
@@ -173,6 +175,8 @@ export async function buildReportDataset(
       );
     case "inventory-valuation":
       return inventoryValuationDataset(redactInventory(await getInventoryReportData(), gates));
+    case "stock-adjustments":
+      return stockAdjustmentsDataset(await listStockAdjustments({ from: params.from, to: params.to }), params);
     case "business-snapshot":
       return businessSnapshotDataset(await getBusinessSnapshot());
   }

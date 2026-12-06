@@ -27,6 +27,7 @@ export type OperationalReportKey =
   | "labour-utilization"
   | "vendor-spend"
   | "inventory-valuation"
+  | "stock-adjustments"
   | "business-snapshot";
 
 export interface OperationalReportParams {
@@ -42,6 +43,7 @@ const REPORT_GATE: Record<OperationalReportKey, { resource: Resource; action: Ac
   "labour-utilization": { resource: "scheduling", action: "view" },
   "vendor-spend": { resource: "financials", action: "view" },
   "inventory-valuation": { resource: "inventory", action: "view" },
+  "stock-adjustments": { resource: "inventory", action: "view" },
   "business-snapshot": { resource: "financials", action: "viewCost" }, // PERM-GRANULAR-1 Step 2
 };
 
