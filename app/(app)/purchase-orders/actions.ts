@@ -2,6 +2,7 @@
 import { requireModule } from "@/lib/permissions/module-access";
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
+import { inventoryCostGates, restorePoLineCosts } from "@/lib/permissions/inventory-cost";
 
 // PO-2 — purchase-orders server actions. Mirrors vendors/clients actions:
 // uniform ActionResult, inventory-resource permission gate, best-effort activity
@@ -164,6 +165,11 @@ export async function createPurchaseOrderAction(
     // PROJ2-4c — validate optional Project/Job attribution before writing.
     await assertPoJobAttribution(input.header);
 
+    // PERM-GRANULAR-1 2.2 — line costs are the caller's only with inventory:editCost;
+    // otherwise each line takes its product's default cost.
+    const { canEditCost } = await inventoryCostGates();
+    if (!canEditCost) input = { ...input, lines: await restorePoLineCosts(input.lines) };
+
     const po = await createPurchaseOrder(input);
     await logActivity("purchase_order", po.id, "create", {
       ...(input.header.project_id
@@ -194,6 +200,11 @@ export async function updatePurchaseOrderAction(
 
     const before = await getPurchaseOrderById(id);
     if (!before) return { ok: false, error: "Purchase order not found" };
+
+    // PERM-GRANULAR-1 2.2 — restore-on-save: without inventory:editCost each line keeps
+    // its stored cost (a redacted drawer sends null / 0); new lines take the default.
+    const { canEditCost } = await inventoryCostGates();
+    if (!canEditCost) input = { ...input, lines: await restorePoLineCosts(input.lines, before.lines) };
 
     const po = await updatePurchaseOrder(id, input);
 

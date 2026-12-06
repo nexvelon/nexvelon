@@ -165,6 +165,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "quotes", action: "viewInternal" },
     { resource: "inventory", action: "edit" },
     { resource: "inventory", action: "viewCost" },
+    // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit.
+    { resource: "inventory", action: "editCost" },
     { resource: "scheduling", action: "viewAll" },
     { resource: "clients", action: "edit" },
     // PERM-GRANULAR-1 1d (Jay, 0153) — no projects:viewCost by default. Granted later
@@ -226,6 +228,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     ...viewAll().filter((p) => p.resource !== "users" && p.resource !== "settings"),
     ...crud(["inventory"]),
     { resource: "inventory", action: "viewCost" },
+    // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit/create.
+    { resource: "inventory", action: "editCost" },
   ],
 };
 
