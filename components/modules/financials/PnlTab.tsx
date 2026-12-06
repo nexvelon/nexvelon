@@ -39,7 +39,7 @@ function opcoLabel(opco: string): string {
 export function PnlTab() {
   const router = useRouter();
   const { role } = useRole();
-  const canSee = hasPermission(role, "financials", "edit");
+  const canSee = hasPermission(role, "financials", "viewCost"); // PERM-GRANULAR-1 Step 2
 
   const [opcos, setOpcos] = useState<OpcoPnl[]>([]);
   const [portfolio, setPortfolio] = useState<PnlPortfolioRow[]>([]);

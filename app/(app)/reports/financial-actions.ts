@@ -42,15 +42,17 @@ export interface FinancialReportParams {
 
 // The tier each report requires. Kept module-private — a "use server" file may
 // only EXPORT async functions, so this can't be an export.
-type FinTier = "view" | "edit";
+// PERM-GRANULAR-1 Step 2 — reading cost-side reports is financials:viewCost (was
+// financials:edit, which is now for changes only).
+type FinTier = "view" | "viewCost";
 const REPORT_TIER: Record<FinancialReportKey, FinTier> = {
-  "opco-pnl": "edit",
-  margin: "edit",
-  profitability: "edit",
+  "opco-pnl": "viewCost",
+  margin: "viewCost",
+  profitability: "viewCost",
   "ar-aging": "view",
   "ap-aging": "view",
-  hst: "edit",
-  t5018: "edit",
+  hst: "viewCost",
+  t5018: "viewCost",
 };
 
 async function requireTier(tier: FinTier): Promise<string | null> {

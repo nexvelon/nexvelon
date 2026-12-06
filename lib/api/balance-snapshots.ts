@@ -42,9 +42,9 @@ export const BALANCE_METRICS: BalanceMetric[] = [
   { key: "ap_outstanding", label: "AP outstanding", unit: "currency", gate: { resource: "financials", action: "view" }, polarity: "inverted" },
   { key: "ap_overdue", label: "AP overdue", unit: "currency", gate: { resource: "financials", action: "view" }, polarity: "inverted" },
   { key: "deposits_held", label: "Deposits held", unit: "currency", gate: { resource: "financials", action: "view" }, polarity: "normal" },
-  { key: "wip_net", label: "WIP net", unit: "currency", gate: { resource: "financials", action: "edit" }, polarity: "normal" },
-  { key: "wip_overbilled", label: "WIP overbilled", unit: "currency", gate: { resource: "financials", action: "edit" } },
-  { key: "wip_underbilled", label: "WIP underbilled", unit: "currency", gate: { resource: "financials", action: "edit" } },
+  { key: "wip_net", label: "WIP net", unit: "currency", gate: { resource: "projects", action: "viewCost" }, polarity: "normal" },
+  { key: "wip_overbilled", label: "WIP overbilled", unit: "currency", gate: { resource: "projects", action: "viewCost" } },
+  { key: "wip_underbilled", label: "WIP underbilled", unit: "currency", gate: { resource: "projects", action: "viewCost" } },
 ];
 
 const OPCO_ALL = "all";

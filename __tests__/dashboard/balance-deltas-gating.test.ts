@@ -25,7 +25,8 @@ vi.mock("@/lib/permissions", () => ({
   hasPermission: (_role: string, resource: string, action: string) => {
     if (resource === "dashboard" && action === "view") return h.can.dashboardView;
     if (resource === "financials" && action === "view") return h.can.finView;
-    if (resource === "financials" && action === "edit") return h.can.finEdit;
+    // PERM-GRANULAR-1 Step 2 — WIP is project cost: projects:viewCost (was financials:edit).
+    if (resource === "projects" && action === "viewCost") return h.can.finEdit;
     return false;
   },
 }));

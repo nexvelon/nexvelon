@@ -722,7 +722,7 @@ export function ProjectsFinTab() {
 
 export function TaxTab({ from, to }: TabProps) {
   const { role } = useRole();
-  const canSeeNet = hasPermission(role, "financials", "edit");
+  const canSeeNet = hasPermission(role, "financials", "viewCost"); // PERM-GRANULAR-1 Step 2
 
   const [collected, setCollected] = useState<TaxCollectedSummary | null>(null);
   const [position, setPosition] = useState<HstNetPosition | null>(null);

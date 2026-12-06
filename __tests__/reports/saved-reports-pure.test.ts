@@ -162,7 +162,7 @@ describe("2e — who may receive what", () => {
   it("an Admin's WIP report is not sent to someone who couldn't run it", () => {
     // SCOPE-1: only Admins receive scheduled reports, so "couldn't run it" is an
     // Admin whose financials were denied by override.
-    const noFin = person("Admin", { id: "admin-nofin", name: "No financials" }, { deny: ["financials:edit", "financials:view"] });
+    const noFin = person("Admin", { id: "admin-nofin", name: "No financials" }, { deny: ["financials:edit", "financials:view", "projects:viewCost"] });
     const other = person("Admin", { id: "admin-2", name: "Other admin" });
     const plan = planDelivery({ owner: admin, recipients: [noFin, other], reportKey: "wip" });
     expect(plan.ownerOk).toBe(true);
@@ -173,12 +173,13 @@ describe("2e — who may receive what", () => {
   });
 
   it("a deny override removes access even though the role would allow it", () => {
-    const acct = person("Accountant", {}, { deny: ["financials:edit"] });
+    // PERM-GRANULAR-1 Step 2 — WIP is project cost (projects:viewCost).
+    const acct = person("Accountant", {}, { deny: ["projects:viewCost"] });
     expect(canRunReport(acct, "wip")).toBe(false);
   });
 
   it("a grant override can't exceed the role matrix (both must agree)", () => {
-    const rep = person("SalesRep", {}, { grant: ["financials:edit", "financials:view"] });
+    const rep = person("SalesRep", {}, { grant: ["financials:edit", "financials:view", "projects:viewCost"] });
     expect(canRunReport(rep, "wip")).toBe(false);
   });
 

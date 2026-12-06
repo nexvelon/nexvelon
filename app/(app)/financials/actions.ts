@@ -186,7 +186,7 @@ export async function getProjectFinancialSummariesAction(): Promise<
     if (!me || !(await can("financials", "view"))) {
       return { ok: false, error: "You don't have permission to view financial data." };
     }
-    const canSeeFinancials = await can("financials", "edit");
+    const canSeeFinancials = await can("projects", "viewCost");
     const summaries = await getProjectFinancialSummaries();
     if (!canSeeFinancials) {
       for (const s of summaries) {
@@ -287,6 +287,21 @@ async function requireFinancialsEdit(): Promise<
   const me = await getCurrentProfile();
   if (!me || !(await can("financials", "edit"))) {
     return { ok: false, error: "You don't have permission to manage deposits." };
+  }
+  return { ok: true, actorId: me.id };
+}
+
+// PERM-GRANULAR-1 Step 2 — viewing and editing are separate switches. Reading
+// company P&L, margin, HST / ITC, T5018 and payment totals is financials:viewCost
+// (was financials:edit, which is now for changes only). Project-level cost (the
+// project summaries and project P&L) is projects:viewCost. The same people hold them
+// by default (Admin, Accountant), so nobody gains or loses anything.
+async function requireFinancialsViewCost(): Promise<
+  { ok: true; actorId: string } | { ok: false; error: string }
+> {
+  const me = await getCurrentProfile();
+  if (!me || !(await can("financials", "viewCost"))) {
+    return { ok: false, error: "You don't have permission to view this." };
   }
   return { ok: true, actorId: me.id };
 }
@@ -668,7 +683,7 @@ export async function getItcSummaryAction(
   range: FinDateRange = {}
 ): Promise<ActionResult<ItcSummary>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     return { ok: true, data: await getItcSummary(range) };
   } catch (e) {
@@ -680,7 +695,7 @@ export async function getHstNetPositionAction(
   range: FinDateRange = {}
 ): Promise<ActionResult<HstNetPosition>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     return { ok: true, data: await getHstNetPosition(range) };
   } catch (e) {
@@ -693,7 +708,7 @@ export async function exportHstReturnCsvAction(
   range: FinDateRange = {}
 ): Promise<ActionResult<{ csv: string; filename: string }>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     const csv = await buildHstReturnCsv(range);
     const period = range.from && range.to ? `${range.from}_${range.to}` : businessDateISO();
@@ -744,7 +759,7 @@ export async function getProjectPnlAction(
     const pnl = await getProjectPnl(projectId);
     // PERM-ENFORCE-1 — read through the session: empty means missing or not theirs.
     if (!pnl) return { ok: false, error: "This project doesn't exist or isn't available to you." };
-    const canSeeCost = (await can("financials", "edit"));
+    const canSeeCost = (await can("projects", "viewCost"));
     return {
       ok: true,
       data: { pnl: canSeeCost ? pnl : redactPnl(pnl), canSeeCost },
@@ -758,7 +773,7 @@ export async function getOpcoPnlAction(
   opts: { opco?: string } = {}
 ): Promise<ActionResult<OpcoPnl[]>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     return { ok: true, data: await getOpcoPnl(opts) };
   } catch (e) {
@@ -770,7 +785,7 @@ export async function getPnlPortfolioAction(): Promise<
   ActionResult<PnlPortfolioRow[]>
 > {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     return { ok: true, data: await getPnlPortfolio() };
   } catch (e) {
@@ -782,7 +797,7 @@ export async function exportProjectPnlCsvAction(
   projectId: string
 ): Promise<ActionResult<{ csv: string; filename: string }>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     const pnl = await getProjectPnl(projectId);
     if (!pnl) return { ok: false, error: "Project not found." };
@@ -800,7 +815,7 @@ export async function exportOpcoPnlCsvAction(
   opts: { opco?: string } = {}
 ): Promise<ActionResult<{ csv: string; filename: string }>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     const rows = await getOpcoPnl(opts);
     return {
@@ -904,7 +919,7 @@ export async function getT5018ReportAction(
   year: number
 ): Promise<ActionResult<T5018Report>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
       return { ok: false, error: "Invalid reporting year." };
@@ -917,7 +932,7 @@ export async function getT5018ReportAction(
 
 export async function getT5018YearsAction(): Promise<ActionResult<number[]>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     return { ok: true, data: await getT5018YearsAvailable() };
   } catch (e) {
@@ -929,7 +944,7 @@ export async function exportT5018CsvAction(
   year: number
 ): Promise<ActionResult<{ csv: string; filename: string }>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     if (!Number.isInteger(year) || year < 2000 || year > 2100) {
       return { ok: false, error: "Invalid reporting year." };
@@ -952,7 +967,7 @@ export async function getSubPaymentYearTotalsAction(
   subcontractorId: string
 ): Promise<ActionResult<{ this_year: number; last_year: number; year: number }>> {
   try {
-    const gate = await requireFinancialsEdit();
+    const gate = await requireFinancialsViewCost();
     if (!gate.ok) return gate;
     if (!subcontractorId) return { ok: false, error: "No subcontractor specified." };
     const year = Number(businessDateISO().slice(0, 4));

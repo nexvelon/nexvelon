@@ -68,7 +68,9 @@ export async function getDashboardKpisAction(input: {
       owner: ownerOf(breadth),
       tiers: {
         financialView: !own && (await can("financials", "view")),
-        financialEdit: !own && (await can("financials", "edit")),
+        // PERM-GRANULAR-1 Step 2 — seeing cost-side figures is a view switch, not edit.
+        financialEdit: !own && (await can("financials", "viewCost")),
+        projectCost: !own && (await can("projects", "viewCost")),
         projects: (await can("projects", "view")),
         quotes: (await can("quotes", "view")),
       },

@@ -104,7 +104,9 @@ const FULL_CHROME = { refresh: true, expand: true } as const;
 const TILE_CHROME = { refresh: false, expand: false } as const;
 
 const FIN_VIEW: Gate = { resource: "financials", action: "view" };
-const FIN_EDIT: Gate = { resource: "financials", action: "edit" };
+// PERM-GRANULAR-1 Step 2 — seeing cost-side figures is a view switch, not edit.
+const FIN_COST: Gate = { resource: "financials", action: "viewCost" };
+const PROJECT_COST: Gate = { resource: "projects", action: "viewCost" };
 
 export const WIDGET_META: Record<WidgetId, WidgetMeta> = {
   // ── Metrics (split KPI tiles) ──────────────────────────────────────────────
@@ -115,9 +117,9 @@ export const WIDGET_META: Record<WidgetId, WidgetMeta> = {
   kpiDeposits: { id: "kpiDeposits", title: "Deposits held", description: "Customer deposits currently held, as of today.", category: "metrics", icon: Wallet, gate: FIN_VIEW, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
   kpiActiveProjects: { id: "kpiActiveProjects", title: "Active projects", description: "Active project count and contract value, as of today.", category: "metrics", icon: FolderOpen, gate: { resource: "projects", action: "view" }, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
   kpiOpenQuotes: { id: "kpiOpenQuotes", title: "Open quotes", description: "Open quote count and pipeline value, as of today.", category: "metrics", icon: ClipboardList, gate: { resource: "quotes", action: "view" }, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
-  kpiWip: { id: "kpiWip", title: "WIP position", description: "Work-in-progress: net, overbilled and underbilled, as of today.", category: "metrics", icon: TrendingUp, gate: FIN_EDIT, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
-  kpiHst: { id: "kpiHst", title: "HST net position", description: "Net HST position for the selected range.", category: "metrics", icon: Receipt, gate: FIN_EDIT, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
-  kpiMargin: { id: "kpiMargin", title: "Blended margin", description: "Portfolio gross margin percentage, as of today.", category: "metrics", icon: Percent, gate: FIN_EDIT, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
+  kpiWip: { id: "kpiWip", title: "WIP position", description: "Work-in-progress: net, overbilled and underbilled, as of today.", category: "metrics", icon: TrendingUp, gate: PROJECT_COST, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
+  kpiHst: { id: "kpiHst", title: "HST net position", description: "Net HST position for the selected range.", category: "metrics", icon: Receipt, gate: FIN_COST, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
+  kpiMargin: { id: "kpiMargin", title: "Blended margin", description: "Portfolio gross margin percentage, as of today.", category: "metrics", icon: Percent, gate: FIN_COST, defaultCols: 4, minCols: 4, resizable: true, chrome: TILE_CHROME },
 
   // ── Charts ─────────────────────────────────────────────────────────────────
   revenueTrend: { id: "revenueTrend", title: "Revenue & cash trend", description: "Invoiced revenue and cash collected by month, trailing 12 months.", category: "charts", icon: LineChart, gate: FIN_VIEW, defaultCols: 8, minCols: 4, resizable: true, chrome: FULL_CHROME },
