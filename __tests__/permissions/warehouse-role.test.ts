@@ -14,19 +14,35 @@ describe("Warehouse baseline", () => {
     expect(hasPermission("Warehouse", "inventory", "viewCost")).toBe(true);
   });
 
-  it("does NOT grant financials:edit (view-everything, not edit-everything)", () => {
-    expect(hasPermission("Warehouse", "financials", "edit")).toBe(false);
-    expect(hasPermission("Warehouse", "financials", "view")).toBe(true); // view-all
+  // PERM-GRANULAR-1 Step 3 — Jay's target: projects yes, quotes no; sites yes, clients no;
+  // no invoices / banking / reports / devices; no project money; company-wide.
+  it("sees projects, sites, inventory, POs, RMAs, work orders, scheduling, vendors", () => {
+    const keys = roleDefaultKeys("Warehouse");
+    for (const r of ["dashboard", "projects", "sites", "inventory", "purchaseOrders", "rmas", "subcontractors", "scheduling", "vendors"]) {
+      expect(keys.has(`${r}:view`), r).toBe(true);
+    }
   });
 
-  it("has the view-everything set (view on all resources except users/settings)", () => {
+  it("never sees quotes, clients, contracts, invoices, banking, reports, devices or project money", () => {
     const keys = roleDefaultKeys("Warehouse");
-    for (const r of ["dashboard", "quotes", "projects", "clients", "scheduling", "financials", "reports"]) {
-      expect(keys.has(`${r}:view`)).toBe(true);
+    for (const r of ["quotes", "clients", "financials", "reports", "devices", "users", "settings"]) {
+      expect(keys.has(`${r}:view`), r).toBe(false);
     }
-    // …but not the admin surfaces.
-    expect(keys.has("users:view")).toBe(false);
-    expect(keys.has("settings:view")).toBe(false);
+    expect(hasPermission("Warehouse", "projects", "viewCost")).toBe(false);
+    expect(hasPermission("Warehouse", "subcontractors", "viewCost")).toBe(false);
+    expect(hasPermission("Warehouse", "vendors", "manage")).toBe(false);
+    expect(hasPermission("Warehouse", "financials", "edit")).toBe(false);
+  });
+
+  it("inventory full: delete parts, add stock manually, reverse a received PO — three switches", () => {
+    expect(hasPermission("Warehouse", "inventory", "delete")).toBe(true);
+    expect(hasPermission("Warehouse", "inventory", "manage")).toBe(true);
+    expect(hasPermission("Warehouse", "purchaseOrders", "delete")).toBe(true);
+  });
+
+  it("is company-wide (records:viewCompany), without the all-contracts switch", () => {
+    expect(hasPermission("Warehouse", "records", "viewCompany")).toBe(true);
+    expect(hasPermission("Warehouse", "records", "viewAllContracts")).toBe(false);
   });
 
   it("is one of the 8 matrix roles", () => {

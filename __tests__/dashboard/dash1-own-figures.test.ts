@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   me: { id: "r1", role: "SalesRep", status: "Active" } as { id: string; role: string; status: string } | null,
   /** The DB-resolved permission set (role matrix + overrides) for `me`. */
   dbGrants: new Set<string>(),
+  dbDenies: new Set<string>(), // per-person denies (deny > grant > role)
   quotes: [] as { id: string; status: string; total: number; ownerId: string }[],
   tables: {} as Record<string, Row[]>,
   calls: [] as string[],
@@ -59,14 +60,15 @@ vi.mock("@/lib/permissions/resolve", async () => {
     // DB-resolved: the role's static matrix, plus whatever Jay has set in the DB.
     // PERM-ENFORCE-1 — actions now ask can() directly; same answer as getCurrentAuth().can.
     can: async (res: string, act: string) =>
-      !!h.me && (h.dbGrants.has(`${res}:${act}`) || hasPermission(h.me.role as never, res as never, act as never)),
+      !!h.me && !h.dbDenies.has(`${res}:${act}`) && (h.dbGrants.has(`${res}:${act}`) || hasPermission(h.me.role as never, res as never, act as never)),
     getCurrentAuth: async () =>
       h.me
         ? {
             profile: h.me,
             role: h.me.role,
             can: (res: string, act: string) =>
-              h.dbGrants.has(`${res}:${act}`) || hasPermission(h.me!.role as never, res as never, act as never),
+              !h.dbDenies.has(`${res}:${act}`) &&
+              (h.dbGrants.has(`${res}:${act}`) || hasPermission(h.me!.role as never, res as never, act as never)),
           }
         : { profile: null, role: null, can: () => false },
   };
@@ -144,6 +146,7 @@ const ok = <T,>(r: { ok: true; data: T } | { ok: false; error: string }): T => {
 beforeEach(() => {
   as("r1", "SalesRep");
   h.dbGrants = new Set();
+  h.dbDenies = new Set();
   h.calls.length = 0;
   // Both reps hold site S1: everything here is site-visible to both.
   h.quotes = [
@@ -253,6 +256,9 @@ describe("company-wide financial tiles, charts and panels are hidden — never c
   });
   it("an Accountant on own figures: same — revenue, cash, AR, AP, deposits, WIP, HST, margin all absent", async () => {
     as("acct", "Accountant");
+    // PERM-GRANULAR-1 Step 3 — Accountants are company-wide by default now; this one has
+    // been switched back to own figures for the person.
+    h.dbDenies.add("records:viewCompany");
     const k = ok(await getDashboardKpisAction({}));
     expect(k.financial).toBeNull();
     expect(k.financial_edit).toBeNull();

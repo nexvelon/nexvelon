@@ -68,9 +68,9 @@ describe("getCurrentAuth resolution", () => {
     const { getCurrentAuth } = await import("@/lib/permissions/resolve");
     const auth = await getCurrentAuth();
     expect(auth.role).toBe("Warehouse");
-    // Warehouse: manages inventory + views everything, but can't edit financials.
+    // Warehouse: manages inventory; no financials at all (PERM-GRANULAR-1 Step 3).
     expect(auth.can("inventory", "edit")).toBe(true);
-    expect(auth.can("financials", "view")).toBe(true); // view-all baseline
+    expect(auth.can("financials", "view")).toBe(false);
     expect(auth.can("financials", "edit")).toBe(false);
   });
 

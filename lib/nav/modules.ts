@@ -18,7 +18,9 @@ export const APP_MODULES: AppModule[] = [
   { href: "/quotes", label: "Quotes", resource: "quotes" },
   { href: "/projects", label: "Projects", resource: "projects" },
   { href: "/clients", label: "Clients", resource: "clients" },
-  { href: "/sites", label: "Sites", resource: "clients" },
+  // PERM-GRANULAR-1 Step 3a — Sites has its own view switch (was clients:view), so a
+  // role can see sites without clients (Jay: Warehouse).
+  { href: "/sites", label: "Sites", resource: "sites" },
   { href: "/devices", label: "Devices", resource: "devices" },
   { href: "/inventory", label: "Inventory", resource: "inventory" },
   { href: "/vendors", label: "Vendors", resource: "vendors" },

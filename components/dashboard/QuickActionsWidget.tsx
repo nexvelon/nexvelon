@@ -26,7 +26,7 @@ interface QuickAction {
 const ACTIONS: QuickAction[] = [
   { label: "Create quote", href: "/quotes/new", icon: ClipboardList, resource: "quotes", action: "create" },
   { label: "Add client", href: "/clients/new", icon: Building2, resource: "clients", action: "create" },
-  { label: "Add site", href: "/sites/new", icon: MapPin, resource: "clients", action: "create" },
+  { label: "Add site", href: "/sites/new", icon: MapPin, resource: "sites", action: "create" },
   { label: "Add product", href: "/inventory/new", icon: Boxes, resource: "inventory", action: "create" },
 ];
 

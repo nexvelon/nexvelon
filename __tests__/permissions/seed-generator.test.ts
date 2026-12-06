@@ -8,12 +8,12 @@ import { grantedMatrixRows, buildGrantedMatrix, matrixHasPermission } from "@/li
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 
 describe("grantedMatrixRows", () => {
-  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage)", () => {
+  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage; Step 3 (0158) +6 sites:view, +3 Warehouse stock tasks, +3 records, −10 Warehouse/Accountant)", () => {
     const rows = grantedMatrixRows();
-    expect(rows).toHaveLength(337);
+    expect(rows).toHaveLength(339);
     // No duplicate (role,resource,action) — the DB PK requires uniqueness.
     const keys = new Set(rows.map((r) => `${r.role}:${r.resource}:${r.action}`));
-    expect(keys.size).toBe(337);
+    expect(keys.size).toBe(339);
   });
 
   it("Admin = full() = every resource × every action (216 rows)", () => {
@@ -37,7 +37,8 @@ describe("grantedMatrixRows", () => {
     expect(matrixHasPermission(m, "SalesRep", "clients", "edit")).toBe(true);
     expect(matrixHasPermission(m, "SalesRep", "clients", "create")).toBe(true);
     expect(matrixHasPermission(m, "SalesRep", "sites", "create")).toBe(true);
-    expect(matrixHasPermission(m, "SalesRep", "sites", "view")).toBe(false);
+    // PERM-GRANULAR-1 Step 3a — Sites split from clients:view; every clients:view holder keeps it.
+    expect(matrixHasPermission(m, "SalesRep", "sites", "view")).toBe(true);
     expect(matrixHasPermission(m, "ProjectManager", "clients", "create")).toBe(false);
     expect(matrixHasPermission(m, "ProjectManager", "sites", "create")).toBe(false);
     // SCOPE-1 — quote approval is Admin-only.

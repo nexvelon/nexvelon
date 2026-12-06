@@ -102,9 +102,9 @@ function full(): Permission[] {
 }
 
 function viewAll(): Permission[] {
-  // "records" is a level and "sites" only carries sites:create — neither is a
-  // module to view, so viewAll() grants neither.
-  return ALL_RESOURCES.filter((r) => r !== "records" && r !== "sites").map((r) => ({
+  // "records" is a level, not a module to view. PERM-GRANULAR-1 Step 3a — Sites is
+  // its own module now (sites:view, split from clients:view), so viewAll() grants it.
+  return ALL_RESOURCES.filter((r) => r !== "records").map((r) => ({
     resource: r,
     action: "view" as const,
   }));
@@ -189,6 +189,8 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "scheduling", action: "view" },
     { resource: "inventory", action: "view" },
     { resource: "clients", action: "view" },
+    // PERM-GRANULAR-1 Step 3a — Sites split from clients:view.
+    { resource: "sites", action: "view" },
     // SUB-1 — read-only on the subcontractor roster (Technician has no viewAll).
     { resource: "subcontractors", action: "view" },
     // PERM-GRANULAR-1 2.4 (0157) — the labour rate, visible with the roster until now.
@@ -212,14 +214,20 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
 
   // Accountants see everything for finance review (incl. margin & internal
   // notes) but cannot edit quotes — read-only enforcement happens in the UI.
+  // PERM-GRANULAR-1 Step 3 (Jay's target, 0158) — Accountants do the books, hold no
+  // sites, and never will: company-wide records plus every service contract. No
+  // Scheduling and no Devices. (Each "no" is a switch Jay can turn on later.)
   Accountant: [
-    ...viewAll().filter((p) => p.resource !== "users"),
+    ...viewAll().filter(
+      (p) => !["users", "scheduling", "devices"].includes(p.resource)
+    ),
     ...crud(["financials"]),
     { resource: "financials", action: "approve" },
     { resource: "quotes", action: "viewMargin" },
     { resource: "quotes", action: "viewInternal" },
     { resource: "inventory", action: "viewCost" },
-    { resource: "scheduling", action: "viewAll" },
+    { resource: "records", action: "viewCompany" },
+    { resource: "records", action: "viewAllContracts" },
     // PERM-GRANULAR-1 1d (Jay, 0153) — Accountants SEE project cost; changing it
     // (projects:editCost) is Admin only until granted.
     { resource: "projects", action: "viewCost" },
@@ -239,16 +247,26 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   // DES-1 — Warehouse: the ViewOnly view-everything baseline PLUS inventory
   // management (create/edit + cost visibility, since receiving/valuation needs
   // unit cost). A first-class editable role now, not an alias.
+  // PERM-GRANULAR-1 Step 3 (Jay's target, 0158) — projects yes, quotes no: a quote
+  // before client approval is commercially sensitive; once it is a project the work is
+  // won and the operational detail is needed to stage parts. Within a project Warehouse
+  // sees what is installed and where, never a money figure (no projects:viewCost).
+  // Sites yes, Clients / Service Contracts no. No invoices, banking, reports or devices.
+  // Inventory full — each stock task its own switch. Company-wide records.
   Warehouse: [
-    ...viewAll().filter((p) => p.resource !== "users" && p.resource !== "settings"),
+    ...viewAll().filter(
+      (p) =>
+        !["users", "settings", "clients", "quotes", "financials", "reports", "devices"].includes(p.resource)
+    ),
     ...crud(["inventory"]),
     { resource: "inventory", action: "viewCost" },
     // PERM-GRANULAR-1 2.2 (0155) — changing a cost split from inventory:edit/create.
     { resource: "inventory", action: "editCost" },
-    // PERM-GRANULAR-1 2.4 (0157) — the subcontractor labour rate (visible until now) and
-    // vendor banking changes (through inventory:create/edit until now).
-    { resource: "subcontractors", action: "viewCost" },
-    { resource: "vendors", action: "manage" },
+    // Step 3b — delete parts, add stock manually, reverse a received PO: three switches.
+    { resource: "inventory", action: "delete" },
+    { resource: "inventory", action: "manage" },
+    { resource: "purchaseOrders", action: "delete" },
+    { resource: "records", action: "viewCompany" },
   ],
 };
 

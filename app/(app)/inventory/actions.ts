@@ -493,24 +493,18 @@ export async function importProductsAction(
 
 // ── Stock units (INV-2d) ───────────────────────────────────────────────────
 
-// PART-DETAIL B2: admin-level gate for the new destructive/manual stock ops,
-// reusing the same inventory:delete permission that gates product deletion.
-async function requireInventoryAdmin(): Promise<string | null> {
-  const me = await getCurrentProfile();
-  if (!me || !(await can("inventory", "delete"))) {
-    return "You don't have permission to manage stock.";
-  }
-  return null;
-}
-
 // PART-DETAIL B2 (item 14): manual stock-add — no PO required, date optional.
+// PERM-GRANULAR-1 Step 3b — its own switch, inventory:manage ("add stock manually"),
+// split from inventory:delete so Jay can turn each task on or off per role / person.
 export async function addManualStockAction(
   productId: string,
   input: AddManualStockInput
 ): Promise<ActionResult<{ created: number; id: string }>> {
   try {
-    const denied = await requireInventoryAdmin();
-    if (denied) return { ok: false, error: denied };
+    const me = await getCurrentProfile();
+    if (!me || !(await can("inventory", "manage"))) {
+      return { ok: false, error: "You don't have permission to add stock manually." };
+    }
     // PERM-GRANULAR-1 2.2 — the lot cost is the caller's only with inventory:editCost.
     const { canEditCost } = await inventoryCostGates();
     const result = await addManualStock(
@@ -530,13 +524,17 @@ export async function addManualStockAction(
 
 // PART-DETAIL B2 (item 15): reverse an entire received PO. Gated admin-level;
 // blocks when any unit has left stock (clear message), never partial-corrupts.
+// PERM-GRANULAR-1 Step 3b — its own switch, purchaseOrders:delete ("reverse a received
+// PO"), split from inventory:delete.
 export async function deleteReceivedPurchaseOrderAction(
   poNumber: string,
   productId: string
 ): Promise<ActionResult<{ deletedRows: number; poNumber: string }>> {
   try {
-    const denied = await requireInventoryAdmin();
-    if (denied) return { ok: false, error: denied };
+    const me = await getCurrentProfile();
+    if (!me || !(await can("purchaseOrders", "delete"))) {
+      return { ok: false, error: "You don't have permission to reverse a received purchase order." };
+    }
     const result = await deleteReceivedPurchaseOrder(poNumber);
     await logActivity("inventory", productId, "update", {
       receipt_reversed: { from: poNumber, to: null },
