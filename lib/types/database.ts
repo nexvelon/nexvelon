@@ -925,6 +925,8 @@ export interface DbTech {
   name: string;
   default_cost_rate: number | null;
   is_active: boolean;
+  /** PERM-DB-2 (0161) — the tech's own login: they can read their absences and certifications. */
+  profile_id?: string | null;
   created_at: string;
   updated_at: string;
 }

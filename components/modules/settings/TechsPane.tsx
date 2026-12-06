@@ -38,6 +38,8 @@ import {
   editTechAction,
   setTechActiveAction,
   deleteTechAction,
+  setTechLoginAction,
+  listTechLoginOptionsAction,
 } from "@/app/(app)/settings/techs-actions";
 import { TechCertificationsDialog } from "@/components/modules/settings/TechCertificationsDialog";
 import { TechAvailabilityDialog } from "@/components/modules/settings/TechAvailabilityDialog";
@@ -56,6 +58,22 @@ export function TechsPane() {
   const [confirmDelete, setConfirmDelete] = useState<DbTech | null>(null);
   const [certTech, setCertTech] = useState<DbTech | null>(null);
   const [availTech, setAvailTech] = useState<DbTech | null>(null);
+  // PERM-DB-2 — link a tech to their login (they then see their own absences / certs).
+  const [logins, setLogins] = useState<{ id: string; label: string }[]>([]);
+  useEffect(() => {
+    listTechLoginOptionsAction().then((r) => r.ok && setLogins(r.data));
+  }, []);
+  const [, startLink] = useTransition();
+  const linkLogin = (techId: string, profileId: string) =>
+    startLink(async () => {
+      const res = await setTechLoginAction(techId, profileId || null);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      setRows((prev) => prev.map((t) => (t.id === techId ? { ...t, profile_id: res.data.profile_id ?? null } : t)));
+      toast.success(profileId ? "Login linked" : "Login unlinked");
+    });
   const [pending, start] = useTransition();
 
   const load = useCallback(async () => {
@@ -189,6 +207,7 @@ export function TechsPane() {
               <TableHead className="w-40 text-[11px] uppercase">
                 Default rate
               </TableHead>
+              <TableHead className="w-48 text-[11px] uppercase">Login</TableHead>
               <TableHead className="w-24 text-[11px] uppercase">Status</TableHead>
               <TableHead className="w-40 text-right text-[11px] uppercase">
                 Actions
@@ -199,7 +218,7 @@ export function TechsPane() {
             {loading && (
               <TableRow>
                 <TableCell
-                  colSpan={4}
+                  colSpan={5}
                   className="text-muted-foreground py-8 text-center text-sm"
                 >
                   Loading…
@@ -209,7 +228,7 @@ export function TechsPane() {
             {!loading && rows.length === 0 && (
               <TableRow>
                 <TableCell
-                  colSpan={4}
+                  colSpan={5}
                   className="text-muted-foreground py-8 text-center text-sm"
                 >
                   No techs yet. Add one above.
@@ -267,6 +286,20 @@ export function TechsPane() {
                             : formatCurrency(r.default_cost_rate)}
                         </span>
                       )}
+                    </TableCell>
+                    <TableCell className="text-sm">
+                      <select
+                        value={r.profile_id ?? ""}
+                        onChange={(e) => linkLogin(r.id, e.target.value)}
+                        className="h-8 w-full rounded-md border border-[var(--border)] bg-transparent px-1 text-xs"
+                        aria-label={`Login account for ${r.name}`}
+                        title="The tech's own login — they can then see their own absences and certifications"
+                      >
+                        <option value="">Not linked</option>
+                        {logins.map((p) => (
+                          <option key={p.id} value={p.id}>{p.label}</option>
+                        ))}
+                      </select>
                     </TableCell>
                     <TableCell className="text-sm">
                       {r.is_active ? (

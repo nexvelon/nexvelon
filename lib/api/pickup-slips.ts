@@ -7,6 +7,7 @@ import "server-only";
 // creation so a later rename/delete never rewrites an issued slip.
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { getQuoteTemplate } from "@/lib/company-profile";
 import { signPickupSlipPdf } from "@/lib/storage/pickup-slip-pdfs";
 import type {
@@ -228,7 +229,11 @@ export async function setPickupSlipPdfPath(
   slipId: string,
   pdfPath: string
 ): Promise<void> {
-  const supabase = await db();
+  // PERM-DB-2 — slip writes need inventory:edit in the database, but re-rendering a slip's
+  // PDF is allowed at inventory:view (renderPickupSlipPdfAction). Recording where the file
+  // was stored is bookkeeping done by the server after that action's own check, so it
+  // goes through the service role.
+  const supabase = createAdminClient();
   const { error } = await supabase
     .from("pickup_slips")
     .update({ pdf_path: pdfPath })

@@ -8,12 +8,12 @@ import { grantedMatrixRows, buildGrantedMatrix, matrixHasPermission } from "@/li
 import { ROLE_PERMISSIONS } from "@/lib/permissions";
 
 describe("grantedMatrixRows", () => {
-  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage; Step 3 (0158) +6 sites:view, +3 Warehouse stock tasks, +3 records, −10 Warehouse/Accountant; 0159 +2 Admin stock switches)", () => {
+  it("produces exactly 325 unique granted triples (8 roles) (deduped; SCOPE-2 +11 records; SCOPE-3 +11 sites, +2 SalesRep; 1d +18 Admin editCost, +1 Accountant projects:viewCost; Step 2 +1 Accountant financials:viewCost, +2 inventory:editCost PM/Warehouse, +1 quotes:editCost PM; 2.4 +5 subcontractors:viewCost, +1 subcontractors:editCost, +2 vendors:manage; Step 3 (0158) +6 sites:view, +3 Warehouse stock tasks, +3 records, −10 Warehouse/Accountant; 0159 +2 Admin stock switches; 0161 +1 PM scheduling:viewInternal)", () => {
     const rows = grantedMatrixRows();
-    expect(rows).toHaveLength(341);
+    expect(rows).toHaveLength(342);
     // No duplicate (role,resource,action) — the DB PK requires uniqueness.
     const keys = new Set(rows.map((r) => `${r.role}:${r.resource}:${r.action}`));
-    expect(keys.size).toBe(341);
+    expect(keys.size).toBe(342);
   });
 
   it("Admin = full() = every APPLICABLE resource × action (218 rows)", () => {

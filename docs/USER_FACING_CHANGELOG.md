@@ -116,6 +116,30 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — the database now enforces who can change what (PERM-DB-2)
+
+- **Changes need the right permission everywhere.** Settings lists, parts, stock,
+  vendors, subcontractors, purchase-order lines, bill payments, tech schedules and saved
+  reports can only be changed by people the app already lets change them, even through a
+  direct API call. Before, any signed-in account could write to them directly. Nobody
+  can do less in the app than before.
+- **History can't be rewritten.** Quote history, settings history, permission changes
+  and stock movements can only be added to. Nobody can edit or delete them directly,
+  Admin included.
+- **Deleting history is a deliberate choice.** When an Admin deletes history (a quote
+  history entry or a whole quote's history, a settings history entry, a stock movement
+  or a part's whole movement history), they choose:
+  - **delete with a reason:** recorded permanently with who, when and exactly what was
+    erased, under Settings → Deleted Audit Records;
+  - **delete with no trace:** nothing is recorded.
+- **Scheduled reports:** only the report's owner or an Admin can add recipients, and only
+  an Admin can add someone whose account email is outside the company.
+- **Technicians' personal records:** absences (including sick days) and certifications
+  can now be seen only by that technician, Admin, and anyone with **Scheduling →
+  viewInternal** ("see technicians' personal records"). Project Managers have it by
+  default; you can give it to any role or person.
+  - In Settings → Techs, link each tech to their login so they can see their own records.
+
 ### Inventory — manual stock changes need a reason; three named stock switches (PERM-GRANULAR-1, Step 3 addendum)
 
 - Three separate switches, each settable per role and per person:

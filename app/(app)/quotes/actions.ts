@@ -1,4 +1,5 @@
 "use server";
+import { parseAuditDeleteMode, recordAuditDeletion, snapshotAuditRows } from "@/lib/api/audit-deletions";
 import { can } from "@/lib/permissions/resolve";
 import { requireModule } from "@/lib/permissions/module-access";
 import { requireAdmin } from "@/lib/permissions/resolve";
@@ -809,13 +810,19 @@ export async function deleteQuoteAction(
 // ── AUDIT-1: admin hard-delete of quote history (HARD delete, no audit) ───────
 // The History panel is already admin-only client-side; these gate the writes on
 // the server too (canonical admin gate, mirrors techs-actions.ts).
+// PERM-DB-2 (Jay) — Admin chooses: record the deletion with a reason, or no trace.
 export async function deleteQuoteAuditByIdAction(
-  id: string
+  id: string,
+  how?: unknown
 ): Promise<ActionResult<{ deleted: boolean }>> {
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
+    const parsed = parseAuditDeleteMode(how);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("quote_audit_log", "id", id) : [];
     const deleted = await deleteQuoteAuditById(id);
+    await recordAuditDeletion({ mode: parsed.mode, table: "quote_audit_log", scope: "one quote history entry", rows });
     return { ok: true, data: { deleted } };
   } catch (e) {
     return fail(e);
@@ -823,12 +830,17 @@ export async function deleteQuoteAuditByIdAction(
 }
 
 export async function deleteAllQuoteAuditForQuoteAction(
-  quoteId: string
+  quoteId: string,
+  how?: unknown
 ): Promise<ActionResult<{ deleted: number }>> {
   try {
     const gate = await requireAdmin();
     if (!gate.ok) return gate;
+    const parsed = parseAuditDeleteMode(how);
+    if (!parsed.ok) return { ok: false, error: parsed.error };
+    const rows = parsed.mode.mode === "with_reason" ? await snapshotAuditRows("quote_audit_log", "quote_id", quoteId) : [];
     const deleted = await deleteAllQuoteAuditForQuote(quoteId);
+    await recordAuditDeletion({ mode: parsed.mode, table: "quote_audit_log", scope: `all history for quote ${quoteId}`, rows });
     return { ok: true, data: { deleted } };
   } catch (e) {
     return fail(e);

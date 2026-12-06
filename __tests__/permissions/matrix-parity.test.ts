@@ -84,10 +84,11 @@ describe("2016-triple parity: FRESH seed === static matrix (8 roles)", () => {
     // −10 Warehouse/Accountant removals (Jay's target); records:* aren't grid cells → 336.
     // Step 3 addendum (0159) +Admin adjustStock / reverseReceipt; Warehouse's
     // inventory:manage + purchaseOrders:delete moved to the named switches → 338.
-    expect(granted).toBe(338);
+    // PERM-DB-2 (0161) +PM scheduling:viewInternal ("see technicians' personal records") → 339.
+    expect(granted).toBe(339);
   });
 
-  it("the seeded matrix's granted count also equals 338 (PERM-GRANULAR-1 Step 3 addendum, 0159)", () => {
+  it("the seeded matrix's granted count also equals 339 (PERM-DB-2, 0161)", () => {
     let dbGranted = 0;
     for (const role of ROLES) {
       for (const resource of RESOURCES) {
@@ -96,6 +97,6 @@ describe("2016-triple parity: FRESH seed === static matrix (8 roles)", () => {
         }
       }
     }
-    expect(dbGranted).toBe(338);
+    expect(dbGranted).toBe(339);
   });
 });

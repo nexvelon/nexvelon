@@ -384,6 +384,22 @@ Each line is scoped to a single Claude Code paste.
         - Every destructive action that records who but not why is listed in
           `docs/DESTRUCTIVE_ACTIONS_REASON_AUDIT.md` (99 actions, 2 with a mandatory
           reason, 28 with no record at all). Not fixed; that is Jay's next call.
+      - **✅ PERM-DB-2 (migrations 0160–0162):** the write side.
+        - All 36 unconditional write rules on 33 tables are gone (0 remain). Each write
+          checks the permission the app already uses; child tables follow their parent.
+        - Audit tables are append-only for signed-in users. Admin deletes them only
+          through the app, choosing "with reason" (recorded in `audit_deletions` with a
+          snapshot) or "no trace".
+        - Report recipients: owner or Admin; outside-domain accounts need Admin.
+        - Tech absences and certifications are readable only by the tech (new
+          `techs.profile_id`), Admin, or `scheduling:viewInternal` (PM by default).
+        - Matrix 341 → 342, audit 169 → 170.
+        - Live check `supabase/tests/perm_db_2_write_check.sql`: 174 checks, 6 people.
+        - The SCOPE-1 (80/125) and SCOPE-2 (125/165) harnesses are stale: their
+          expectations predate 0143/0148/0149/0151. No table they touch changed in this
+          chunk. Updating them is a follow-up.
+        - Next: write rules that only check visibility (purchase_orders, vendor_bills,
+          project child tables).
       - Still to split:
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote

@@ -8,6 +8,7 @@
 // for a part (type-to-confirm). Deletes are intentional, irreversible, and are
 // NOT themselves audited.
 
+import { askAuditDeleteMode } from "@/lib/audit/ask-delete-mode";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
@@ -90,8 +91,10 @@ export function MovementHistory({
   const [wipeInput, setWipeInput] = useState("");
 
   function deleteRow(m: DbStockMovement) {
+    const how = askAuditDeleteMode("Delete this stock movement record?");
+    if (!how) return;
     startTransition(async () => {
-      const res = await deleteMovementByIdAction(m.id, productId);
+      const res = await deleteMovementByIdAction(m.id, productId, how);
       if (!res.ok) {
         toast.error(res.error);
         return;
@@ -104,8 +107,10 @@ export function MovementHistory({
   }
 
   function wipeAll() {
+    const how = askAuditDeleteMode("Delete this part's entire movement history?");
+    if (!how) return;
     startTransition(async () => {
-      const res = await deleteAllMovementsForProductAction(productId);
+      const res = await deleteAllMovementsForProductAction(productId, how);
       if (!res.ok) {
         toast.error(res.error);
         return;

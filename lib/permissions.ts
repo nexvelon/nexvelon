@@ -200,6 +200,9 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     { resource: "subcontractors", action: "editCost" },
     { resource: "vendors", action: "manage" },
     { resource: "scheduling", action: "viewAll" },
+    // PERM-DB-2 (0161, Jay) — "see technicians' personal records" (absences incl. sick,
+    // certifications): the scheduler and PM. Grantable to anyone per role / person.
+    { resource: "scheduling", action: "viewInternal" },
     { resource: "clients", action: "edit" },
     // PERM-GRANULAR-1 1d (Jay, 0153) — no projects:viewCost by default. Granted later
     // per role or per person, a PM reads cost but still can't change it (editCost is
