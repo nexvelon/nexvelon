@@ -120,9 +120,10 @@
 
 - Project cost now has two switches in Users & Permissions, settable per role and per
   person: **Projects → viewCost** (see cost) and the new **editCost** column (change cost).
-  - Admin and Accountant see and change project cost.
-  - Project Managers see it but can't change it until you grant them `editCost`.
-  - Everyone else sees no cost.
+  - Admin sees and changes project cost. Accountants see it but can't change it.
+  - Everyone else, Project Managers included, sees no cost by default.
+  - The two switches are independent. A person or role granted `viewCost` reads cost
+    but still can't change it until `editCost` is also granted.
 - "Project cost" means: line items' unit cost (and quoted cost), labour rates and
   amounts, techs' default cost rates, margin snapshots, and the cost side of the project
   cost rollup, WIP and the performance board.
@@ -130,9 +131,8 @@
   either. Selling prices, contract values and labour hours are unchanged.
 - Without `editCost` a line item's unit-cost field is read-only. Logging, editing or
   deleting labour, converting a completed booking to labour, and taking or deleting a
-  margin snapshot also need it.
-- Project Managers now see project cost totals (rollup, WIP, performance board) that only
-  Admin and Accountant saw before.
+  margin snapshot also need it. By default only Admin can do these. Accountants could
+  log labour before; grant them `editCost` if they should again.
 - Converting a quote to a project still copies the quote's costs onto the job, whoever
   converts it. Cloning a line keeps its cost.
 - Techs (Settings → Techs) can only be changed by Admin, as the screen already allowed.

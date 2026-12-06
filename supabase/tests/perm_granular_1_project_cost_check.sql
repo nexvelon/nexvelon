@@ -1,15 +1,16 @@
--- PERM-GRANULAR-1 (1d) — proof that project costs are gated in the database (migration
--- 0152). Run against the live database: it opens a transaction, adds fixtures (a project,
+-- PERM-GRANULAR-1 (1d) — proof that project costs are gated in the database (migrations
+-- 0152 + 0153: viewCost = Admin, Accountant; editCost = Admin; both per role / person). Run against the live database: it opens a transaction, adds fixtures (a project,
 -- job, cost center, line item cost 40 / price 100, tech rate 50, labour 8 h = 400, one
--- margin snapshot), runs every check as six people, and ends with RAISE EXCEPTION
+-- margin snapshot), runs every check as seven people, and ends with RAISE EXCEPTION
 -- carrying the result, so everything rolls back. Every write probe is undone on the spot.
 --
---   wh      Warehouse                       — sees no cost, changes none
---   pm      ProjectManager                  — sees cost, changes none (Jay: "view, not change")
---   acc     Accountant                      — sees and changes cost
---   pmplus  ProjectManager + editCost       — per-person grant: now changes cost
---   accdeny Accountant − viewCost (denied)  — per-person deny: sees none, so changes none
---   admin   Admin                           — everything
+--   wh      Warehouse                          — sees no cost, changes none
+--   pm      ProjectManager                     — sees no cost by default (Jay, 0153)
+--   acc     Accountant                         — sees cost, changes none
+--   pmplus  ProjectManager + viewCost          — per-person grant: reads cost, still can't change it
+--   accdeny Accountant − viewCost (denied)     — per-person deny: sees none, so changes none
+--   pmfull  ProjectManager + viewCost+editCost — both switches granted: reads and changes
+--   admin   Admin                              — everything
 -- Everyone (Admin too) is refused the cost COLUMNS directly; the gated functions are
 -- the only way to read them. Expected: "… checks; FAILS: none".
 BEGIN;
@@ -34,19 +35,22 @@ INSERT INTO auth.users (id, email, aud, role, raw_user_meta_data, created_at, up
   ('f7200000-0000-4000-8000-000000000002', 'pg2-pm@example.invalid', 'authenticated', 'authenticated', '{"role":"ProjectManager","first_name":"PM","last_name":"Test"}', now(), now()),
   ('f7200000-0000-4000-8000-000000000003', 'pg2-acc@example.invalid', 'authenticated', 'authenticated', '{"role":"Accountant","first_name":"Acc","last_name":"Test"}', now(), now()),
   ('f7200000-0000-4000-8000-000000000004', 'pg2-pmplus@example.invalid', 'authenticated', 'authenticated', '{"role":"ProjectManager","first_name":"PM2","last_name":"Test"}', now(), now()),
-  ('f7200000-0000-4000-8000-000000000005', 'pg2-accdeny@example.invalid', 'authenticated', 'authenticated', '{"role":"Accountant","first_name":"Acc2","last_name":"Test"}', now(), now());
+  ('f7200000-0000-4000-8000-000000000005', 'pg2-accdeny@example.invalid', 'authenticated', 'authenticated', '{"role":"Accountant","first_name":"Acc2","last_name":"Test"}', now(), now()),
+  ('f7200000-0000-4000-8000-000000000006', 'pg2-pmfull@example.invalid', 'authenticated', 'authenticated', '{"role":"ProjectManager","first_name":"PM3","last_name":"Test"}', now(), now());
 UPDATE public.profiles p SET status = 'Active', role = v.r FROM (VALUES
   ('f7200000-0000-4000-8000-000000000001'::uuid, 'Warehouse'), ('f7200000-0000-4000-8000-000000000002'::uuid, 'ProjectManager'),
   ('f7200000-0000-4000-8000-000000000003'::uuid, 'Accountant'), ('f7200000-0000-4000-8000-000000000004'::uuid, 'ProjectManager'),
-  ('f7200000-0000-4000-8000-000000000005'::uuid, 'Accountant')) v(id, r) WHERE p.id = v.id;
+  ('f7200000-0000-4000-8000-000000000005'::uuid, 'Accountant'), ('f7200000-0000-4000-8000-000000000006'::uuid, 'ProjectManager')) v(id, r) WHERE p.id = v.id;
 -- Company-wide for all five, so scope never hides the fixture; the per-person switches.
 INSERT INTO public.user_permission_overrides (user_id, resource, action, state, reason)
 SELECT u, 'records', 'viewCompany', 'granted', 'PG2 check' FROM unnest(ARRAY[
   'f7200000-0000-4000-8000-000000000001','f7200000-0000-4000-8000-000000000002','f7200000-0000-4000-8000-000000000003',
-  'f7200000-0000-4000-8000-000000000004','f7200000-0000-4000-8000-000000000005']::uuid[]) u;
+  'f7200000-0000-4000-8000-000000000004','f7200000-0000-4000-8000-000000000005','f7200000-0000-4000-8000-000000000006']::uuid[]) u;
 INSERT INTO public.user_permission_overrides (user_id, resource, action, state, reason) VALUES
-  ('f7200000-0000-4000-8000-000000000004', 'projects', 'editCost', 'granted', 'PG2 check'),
-  ('f7200000-0000-4000-8000-000000000005', 'projects', 'viewCost', 'denied', 'PG2 check');
+  ('f7200000-0000-4000-8000-000000000004', 'projects', 'viewCost', 'granted', 'PG2 check'),
+  ('f7200000-0000-4000-8000-000000000005', 'projects', 'viewCost', 'denied', 'PG2 check'),
+  ('f7200000-0000-4000-8000-000000000006', 'projects', 'viewCost', 'granted', 'PG2 check'),
+  ('f7200000-0000-4000-8000-000000000006', 'projects', 'editCost', 'granted', 'PG2 check');
 INSERT INTO public.projects (id, project_number, opco, client_id, site_id, created_by) VALUES ('f7230000-0000-4000-8000-000000000001', 'PG2-P-1', 'guardian', current_setting('pg2.c')::uuid, current_setting('pg2.s')::uuid, current_setting('pg2.admin')::uuid);
 INSERT INTO public.project_jobs (id, project_id, job_type, title) VALUES ('f7230000-0000-4000-8000-000000000002', 'f7230000-0000-4000-8000-000000000001', 'main_job', 'PG2 job');
 INSERT INTO public.project_cost_centers (id, project_id, job_id, cc_number, name) VALUES ('f7230000-0000-4000-8000-000000000003', 'f7230000-0000-4000-8000-000000000001', 'f7230000-0000-4000-8000-000000000002', 'PG2-CC-1', 'PG2 CC');
@@ -92,14 +96,16 @@ SELECT public.pg2_as('pm', 'f7200000-0000-4000-8000-000000000002');
 SELECT public.pg2_as('acc', 'f7200000-0000-4000-8000-000000000003');
 SELECT public.pg2_as('pmplus', 'f7200000-0000-4000-8000-000000000004');
 SELECT public.pg2_as('accdeny', 'f7200000-0000-4000-8000-000000000005');
+SELECT public.pg2_as('pmfull', 'f7200000-0000-4000-8000-000000000006');
 SELECT public.pg2_as('admin', current_setting('pg2.admin'));
 
 DO $res$
 DECLARE who text; sees boolean; edits boolean; snap_ok boolean; adm boolean; k text; want text; got text; n int := 0; fails text := '';
 BEGIN
   FOR who, sees, edits, adm IN SELECT * FROM (VALUES
-      ('wh', false, false, false), ('pm', true, false, false), ('acc', true, true, false),
-      ('pmplus', true, true, false), ('accdeny', false, false, false), ('admin', true, true, true)) v(a, b, c, d) LOOP
+      ('wh', false, false, false), ('pm', false, false, false), ('acc', true, false, false),
+      ('pmplus', true, false, false), ('accdeny', false, false, false), ('pmfull', true, true, false),
+      ('admin', true, true, true)) v(a, b, c, d) LOOP
     FOR k, want IN SELECT * FROM (VALUES
         ('li_price', 'true'), ('li_cost_col', 'ERROR'), ('li_quoted_col', 'ERROR'), ('li_star', 'ERROR'),
         ('li_rpc', CASE WHEN sees THEN 'true' ELSE 'none' END),

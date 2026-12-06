@@ -478,10 +478,10 @@ Computed (`lib/api/project-cost-rollup.ts`, `wip.ts`, `performance-board.ts`, `p
 
 ## 1d. Can SEC-1's redaction be applied to projects?
 
-> **✅ Done (2026-12-05, migration 0152).** Jay: "Admin + Accountant only, and PM can view
-> but not change, until I allow PM". Every part is grantable per role and per person.
-> - **Switches:** `projects:viewCost` (see: Admin, Accountant, PM). `projects:editCost`,
->   a new grid column (change: Admin, Accountant; needs viewCost too).
+> **✅ Done (2026-12-05, migrations 0152 + 0153).** Jay: viewing and changing cost are
+> two separate switches, both per role and per person, both audited.
+> - **Switches:** `projects:viewCost` (see: Admin, Accountant). `projects:editCost`, a new
+>   grid column (change: Admin only; needs viewCost too). PM gets neither by default.
 > - **Columns:** `job_line_items.unit_cost` / `quoted_unit_cost`,
 >   `labour_entries.cost_rate` / `amount` and `techs.default_cost_rate` are not granted to
 >   signed-in users. They are read only through `nx_line_item_costs`, `nx_labour_costs` and
@@ -497,8 +497,8 @@ Computed (`lib/api/project-cost-rollup.ts`, `wip.ts`, `performance-board.ts`, `p
 >   `projects:editCost`.
 > - **Quote conversion and line clone:** they copy cost from a stored record, through the
 >   service role.
-> - **Proof:** `supabase/tests/perm_granular_1_project_cost_check.sql`, 120 checks over six
->   people.
+> - **Proof:** `supabase/tests/perm_granular_1_project_cost_check.sql`, 140 checks over
+>   seven people.
 > - **Not covered here:** the selling side (contract values, bonds, job invoices / POs)
 >   is still visible at `projects:view`. That is a separate decision, not cost.
 >

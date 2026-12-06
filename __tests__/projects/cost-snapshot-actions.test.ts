@@ -81,21 +81,26 @@ describe("cost/margin surfaces require financials:edit", () => {
     for (const fn of FNS) expect(fn).not.toHaveBeenCalled();
   });
 
-  // PERM-GRANULAR-1 1d — Jay: PMs see project cost but don't change it.
-  it("ProjectManager (projects:viewCost only) reads cost but can't take a snapshot or edit codes", async () => {
+  // PERM-GRANULAR-1 1d (0153) — Jay: PMs get no project cost by default.
+  it("ProjectManager (no projects:viewCost by default) is refused every cost surface", async () => {
     setRole("ProjectManager");
-    expect((await getCostBreakdownByCodeAction({ jobId: "job1" })).ok).toBe(true);
-    expect((await listSnapshotsAction({ jobId: "job1" })).ok).toBe(true);
+    expect((await getCostBreakdownByCodeAction({ jobId: "job1" })).ok).toBe(false);
+    expect((await listSnapshotsAction({ jobId: "job1" })).ok).toBe(false);
     expect((await takeSnapshotAction({ projectId: "p1", jobId: "job1", reason: "manual" })).ok).toBe(false);
-    expect((await createCostCodeAction({ code: "X", name: "X", category: "other" })).ok).toBe(false);
-    expect(h.takeSnapshot).not.toHaveBeenCalled();
-    expect(h.createCostCode).not.toHaveBeenCalled();
   });
 
-  it("pass for Accountant and Admin (financials:edit + projects:viewCost/editCost)", async () => {
-    for (const role of ["Accountant", "Admin"]) {
-      setRole(role);
-      for (const call of CALLS) expect((await call()).ok).toBe(true);
-    }
+  // Jay — viewing and changing cost are separate switches; Accountants only view.
+  it("Accountant (viewCost, not editCost) reads cost and edits codes but can't take a snapshot", async () => {
+    setRole("Accountant");
+    expect((await getCostBreakdownByCodeAction({ jobId: "job1" })).ok).toBe(true);
+    expect((await listSnapshotsAction({ jobId: "job1" })).ok).toBe(true);
+    expect((await createCostCodeAction({ code: "X", name: "X", category: "other" })).ok).toBe(true);
+    expect((await takeSnapshotAction({ projectId: "p1", jobId: "job1", reason: "manual" })).ok).toBe(false);
+    expect(h.takeSnapshot).not.toHaveBeenCalled();
+  });
+
+  it("pass for Admin (financials:edit + projects:viewCost/editCost)", async () => {
+    setRole("Admin");
+    for (const call of CALLS) expect((await call()).ok).toBe(true);
   });
 });

@@ -321,18 +321,20 @@ Each line is scoped to a single Claude Code paste.
       - Proof: `supabase/tests/perm_granular_1_module_gate_check.sql` (151 checks).
       - Every live user's visible rows were unchanged.
     - **✅ 1d fixed (2026-12-05, migration 0152):** project cost is gated in the database.
-      - Jay: "Admin + Accountant only, and PM can view but not change, until I allow PM".
-      - `projects:viewCost` (Admin, Accountant, PM) and a new grid column `editCost`
-        (`projects:editCost`: Admin, Accountant; needs viewCost).
+      - Jay (clarified, migration 0153): viewing and changing cost are two switches, both
+        per role and per person, both audited.
+      - `projects:viewCost` (Admin, Accountant) and a new grid column `editCost`
+        (`projects:editCost`: Admin only; needs viewCost). PM gets neither by default.
       - Cost columns (`job_line_items.unit_cost` / `quoted_unit_cost`,
         `labour_entries.cost_rate` / `amount`, `techs.default_cost_rate`) are no longer
         granted to signed-in users. They are read only through `nx_line_item_costs` /
         `nx_labour_costs` / `nx_tech_cost_rates`.
       - Line-item cost writes are guarded by a trigger. Labour and margin-snapshot writes
         need editCost. `techs` writes are Admin-only (were `USING (true)`).
-      - Matrix 306 → 327, audit 108 → 129 (21 reasons).
-      - Proof: `supabase/tests/perm_granular_1_project_cost_check.sql`, 120 checks over six
-        people, including a per-person grant and a per-person deny.
+      - Matrix 306 → 327 → 325 (0153), audit 108 → 129 → 131.
+      - Proof: `supabase/tests/perm_granular_1_project_cost_check.sql`, 140 checks over
+        seven people, including PM granted only viewCost (reads, can't change), PM granted
+        both, and a per-person deny.
       - That also gives the project-financials switch: `projects:viewCost` is it.
     - **Next (needs Jay's go-ahead):**
       - Steps 2–3 of the brief: split the bundled actions, and set up Warehouse and
