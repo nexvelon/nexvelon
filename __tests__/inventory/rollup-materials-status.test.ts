@@ -80,7 +80,7 @@ function row(over: Partial<StockRow>): StockRow {
 
 async function materials(): Promise<number> {
   const r = await getProjectCostRollup("proj1");
-  return r.perCostCenter.cc1.materials;
+  return r.perCostCenter.cc1.materials ?? 0;
 }
 
 beforeEach(() => {

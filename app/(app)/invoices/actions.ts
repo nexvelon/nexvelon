@@ -1,4 +1,5 @@
 "use server";
+import { canSeeProjectCost } from "@/lib/permissions/project-attributed-cost";
 import { requireModule } from "@/lib/permissions/module-access";
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
@@ -111,8 +112,10 @@ export async function listBillableMaterialsForProjectAction(
   // SEC-1 (INV-FIX-1) — these are inventory LOT costs. They went to every caller;
   // the builder never shows them, but they were in the payload. Redact to null
   // (never zeroed, §2.8) unless the caller may see inventory cost.
+  // Cost-leak fix — this is stock on a project, so it is project cost too: it also
+  // needs projects:viewCost (docs/COST_VISIBILITY_CROSS_MODULE.md §4).
   const { inventoryCost } = await resolveFieldGates();
-  if (inventoryCost) return groups;
+  if (inventoryCost && (await canSeeProjectCost())) return groups;
   return groups.map((g) => ({
     ...g,
     unit_cost: null,

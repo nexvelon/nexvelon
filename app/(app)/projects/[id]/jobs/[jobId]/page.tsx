@@ -34,6 +34,8 @@ export const dynamic = "force-dynamic";
 function redactJob(entry: DbJobRollup): DbJobRollup {
   return {
     ...entry,
+    // Cost-leak fix — materials is project cost; it was sent to the browser.
+    materials: null,
     labour: null,
     sub_labour: null,
     spent: null,
@@ -152,7 +154,12 @@ export default async function JobDetailPage({
       canEditCost={canEditCost}
       costCenters={costCenters}
       invoices={invoices}
-      purchaseOrders={purchaseOrders}
+      purchaseOrders={
+        // Cost-leak fix — PO totals on a job are project cost.
+        canViewFinancials
+          ? purchaseOrders
+          : purchaseOrders.map((po) => ({ ...po, total: null }))
+      }
       lineItems={lineItems}
       sourceQuote={sourceQuote}
       attachmentsSlot={attachmentsSlot}

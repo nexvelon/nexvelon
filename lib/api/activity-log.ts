@@ -12,6 +12,7 @@ import "server-only";
 
 import { createClient as createSupabaseServerClient } from "@/lib/supabase/server";
 import { viewableOwnTypes, viewableParentTypes } from "@/lib/activity-access";
+import { can } from "@/lib/permissions/resolve";
 import type { Role } from "@/lib/types";
 import type {
   ActivityAction,
@@ -158,6 +159,69 @@ async function enrichActors(
   })) as DbActivityLogWithActor[];
 }
 
+// ─── Cost-leak fix — cost values in the log need the matching cost switch ──────
+//
+// A diff like default_unit_cost {from: 12, to: 15} used to show to anyone who could
+// read the activity log (docs/COST_VISIBILITY_CROSS_MODULE.md §2, §4.4). The row
+// still shows (who changed what, when); the values become "••••" (the same marker
+// the vendor banking diff uses) unless the reader holds the switch. Only genuine
+// cost/rate fields match: cost_center, cost_code and the like are labels, not money.
+
+type Perm = readonly [string, string];
+const INVENTORY_COST: Perm = ["inventory", "viewCost"];
+const PROJECT_COST: Perm = ["projects", "viewCost"];
+const SUB_RATE: Perm = ["subcontractors", "viewCost"];
+const INVENTORY_ENTITIES = new Set(["inventory", "purchase_order", "pickup_slip", "vendor"]);
+const COST_KEY = /^(?:cost|avg_cost|default_unit_cost|unit_cost|quoted_unit_cost|total_cost|labour_cost|hourly_cost|cost_rate|default_cost_rate|default_labour_rate|labour_rate)$/;
+
+/** The switch a reader needs to see this change's values, or null when it isn't money. */
+export function costPermFor(entityType: string, key: string): Perm | null {
+  if (!COST_KEY.test(key)) return null;
+  if (key === "default_labour_rate" && entityType === "subcontractor") return SUB_RATE;
+  if (INVENTORY_ENTITIES.has(entityType) && key !== "default_cost_rate") return INVENTORY_COST;
+  return PROJECT_COST;
+}
+
+export const HIDDEN_VALUE = "••••";
+
+/** Mask cost values the reader can't see. Each switch is resolved at most once. */
+export async function redactActivityCosts<
+  E extends { entity_type: string; changes: unknown },
+>(entries: E[]): Promise<E[]> {
+  const cache = new Map<string, Promise<boolean>>();
+  const allowed = (p: Perm) => {
+    const k = p.join(":");
+    if (!cache.has(k)) {
+      cache.set(
+        k,
+        can(p[0] as never, p[1] as never).catch(() => false)
+      );
+    }
+    return cache.get(k)!;
+  };
+  const out: E[] = [];
+  for (const e of entries) {
+    const ch = e.changes as Record<string, unknown> | null;
+    if (!ch || typeof ch !== "object") {
+      out.push(e);
+      continue;
+    }
+    let next: Record<string, unknown> | null = null;
+    for (const [key, val] of Object.entries(ch)) {
+      const perm = costPermFor(e.entity_type, key);
+      if (!perm || (await allowed(perm))) continue;
+      next ??= { ...ch };
+      const v = (val ?? {}) as { from?: unknown; to?: unknown };
+      next[key] = {
+        from: v.from == null ? null : HIDDEN_VALUE,
+        to: v.to == null ? null : HIDDEN_VALUE,
+      };
+    }
+    out.push(next ? { ...e, changes: next } : e);
+  }
+  return out;
+}
+
 export interface ActivityPage {
   entries: DbActivityLogWithActor[];
   hasMore: boolean;
@@ -191,7 +255,9 @@ export async function listActivityPage(
   if (error) throw new Error(`listActivityPage: ${error.message}`);
   const rows = (data ?? []) as DbActivityLog[];
   const hasMore = rows.length > limit;
-  const entries = await enrichActors(supabase, hasMore ? rows.slice(0, limit) : rows);
+  const entries = await redactActivityCosts(
+    await enrichActors(supabase, hasMore ? rows.slice(0, limit) : rows)
+  );
   return { entries, hasMore };
 }
 
@@ -296,9 +362,8 @@ export async function listActivityFeed(
 
   const rows = (data ?? []) as DbActivityLog[];
   const hasMore = rows.length > limit;
-  const entries = await enrichActors(
-    supabase,
-    hasMore ? rows.slice(0, limit) : rows
+  const entries = await redactActivityCosts(
+    await enrichActors(supabase, hasMore ? rows.slice(0, limit) : rows)
   );
   return { entries, hasMore };
 }

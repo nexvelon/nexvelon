@@ -3,6 +3,12 @@ import { requireModule } from "@/lib/permissions/module-access";
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 import { inventoryCostGates, restorePoLineCosts } from "@/lib/permissions/inventory-cost";
+import {
+  canSeeProjectCost,
+  isProjectTagged,
+  projectAttributedGates,
+  redactRowsCost,
+} from "@/lib/permissions/project-attributed-cost";
 
 // PO-2 — purchase-orders server actions. Mirrors vendors/clients actions:
 // uniform ActionResult, inventory-resource permission gate, best-effort activity
@@ -16,6 +22,7 @@ import {
   deletePurchaseOrder,
   getLastVendorIdForProduct,
   getPurchaseOrderById,
+  redactPurchaseOrderDetailCosts,
   getPurchaseOrders,
   receivePurchaseOrderLines,
   resolvePurchaseOrderOpco,
@@ -96,11 +103,9 @@ export async function listPurchaseOrdersAction(): Promise<
     // SEC-1 — the PO total is Σ qty×unit_cost; strip it from the wire when the
     // caller lacks inventory:viewCost (null, not zeroed §2.8), matching the
     // list surfaces that already gate this column.
-    const canSeeCost = await can("inventory", "viewCost");
-    return {
-      ok: true,
-      data: canSeeCost ? orders : orders.map((po) => ({ ...po, total: null })),
-    };
+    // Cost-leak fix — a PO tagged to a project or job also needs projects:viewCost.
+    const g = await projectAttributedGates(can("inventory", "viewCost"));
+    return { ok: true, data: redactRowsCost(orders, "total", g) };
   } catch (e) {
     return fail(e);
   }
@@ -119,6 +124,14 @@ export async function getPurchaseOrderPdfPropsAction(
   try {
     const gate = await requireInventory("viewCost");
     if (gate) return gate;
+    // Cost-leak fix — the PO document of a project/job PO is project cost too.
+    const head = await getPurchaseOrderById(id);
+    if (head && isProjectTagged(head.header) && !(await canSeeProjectCost())) {
+      return {
+        ok: false,
+        error: "This purchase order is on a project, so its costs need the projects:viewCost permission.",
+      };
+    }
     return { ok: true, data: await buildPurchaseOrderPdfProps(id) };
   } catch (e) {
     return fail(e);
@@ -138,6 +151,11 @@ export async function getPurchaseOrderAction(
     if (gate) return gate;
     const detail = await getPurchaseOrderById(id);
     if (!detail) return { ok: false, error: "Purchase order not found" };
+    // Cost-leak fix — a project/job PO is still shown (Warehouse receives it), but its
+    // costs are blanked without projects:viewCost.
+    if (isProjectTagged(detail.header) && !(await canSeeProjectCost())) {
+      return { ok: true, data: redactPurchaseOrderDetailCosts(detail) };
+    }
     return { ok: true, data: detail };
   } catch (e) {
     return fail(e);
@@ -203,8 +221,14 @@ export async function updatePurchaseOrderAction(
 
     // PERM-GRANULAR-1 2.2 — restore-on-save: without inventory:editCost each line keeps
     // its stored cost (a redacted drawer sends null / 0); new lines take the default.
+    // Cost-leak fix — the same when the PO is (or was) on a project and the caller can't
+    // see project cost: their drawer showed no costs, so it can't change them either.
     const { canEditCost } = await inventoryCostGates();
-    if (!canEditCost) input = { ...input, lines: await restorePoLineCosts(input.lines, before.lines) };
+    const projectBlind =
+      (isProjectTagged(before.header) || isProjectTagged(input.header)) && !(await canSeeProjectCost());
+    if (!canEditCost || projectBlind) {
+      input = { ...input, lines: await restorePoLineCosts(input.lines, before.lines) };
+    }
 
     const po = await updatePurchaseOrder(id, input);
 

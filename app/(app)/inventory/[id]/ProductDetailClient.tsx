@@ -164,9 +164,11 @@ export function ProductDetailClient({
   // unallocated qty (what's available, not on a job) as the headline number,
   // total qty, and the PO #(s) present; expanding reveals the individual units.
   const costGroups = useMemo(() => {
-    const map = new Map<number, RedactedStockRow[]>();
+    // Cost-leak fix — a lot's cost can be null (redacted: stock on a project read
+    // without projects:viewCost); those group under "—", never under $0.
+    const map = new Map<number | null, RedactedStockRow[]>();
     for (const s of stock) {
-      const c = Number(s.unit_cost);
+      const c = s.unit_cost == null ? null : Number(s.unit_cost);
       const arr = map.get(c) ?? [];
       arr.push(s);
       map.set(c, arr);
@@ -187,7 +189,9 @@ export function ProductDetailClient({
         ),
         units,
       }))
-      .sort((a, b) => a.unitCost - b.unitCost);
+      .sort((a, b) =>
+        a.unitCost == null ? 1 : b.unitCost == null ? -1 : a.unitCost - b.unitCost
+      );
   }, [stock]);
 
   const [expandedCosts, setExpandedCosts] = useState<Record<string, boolean>>({});
@@ -253,7 +257,7 @@ export function ProductDetailClient({
           serialized: isSerialized,
           poNumber: rows.find((r) => r.po_number)?.po_number ?? null,
           createdAt: rows[0].created_at,
-          unitCost: Number(rows[0].unit_cost),
+          unitCost: rows[0].unit_cost == null ? null : Number(rows[0].unit_cost),
           totalQty,
           units,
           stockIds: rows.map((r) => r.id),
@@ -636,7 +640,7 @@ export function ProductDetailClient({
                       </TableCell>
                       {showCost && (
                         <TableCell className="text-right text-xs font-semibold tabular-nums">
-                          {formatCurrency(g.unitCost)}
+                          {g.unitCost == null ? "—" : formatCurrency(g.unitCost)}
                         </TableCell>
                       )}
                       <TableCell className="text-brand-navy text-right text-sm font-bold tabular-nums">
@@ -991,7 +995,7 @@ export function ProductDetailClient({
                     </TableCell>
                     {showCost && (
                       <TableCell className="text-right text-xs tabular-nums">
-                        {formatCurrency(b.unitCost)}
+                        {b.unitCost == null ? "—" : formatCurrency(b.unitCost)}
                       </TableCell>
                     )}
                     <TableCell className="text-xs">

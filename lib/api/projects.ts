@@ -774,7 +774,7 @@ export async function getProjectHeaderData(
     rollup: {
       contract: p.contract,
       billedPct: p.billed_pct ?? 0,
-      materials: p.materials,
+      materials: p.materials ?? 0,
       labour: p.labour ?? 0,
       spent: p.spent ?? 0,
       margin: p.margin,

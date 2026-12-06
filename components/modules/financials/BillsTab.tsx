@@ -58,6 +58,11 @@ import {
   INVOICE_PAYMENT_METHOD_LABEL,
 } from "@/lib/invoice-status";
 import { formatCurrency } from "@/lib/format";
+
+// Cost-leak fix — a project/job bill read without projects:viewCost arrives with its
+// amounts null; show "—", never $0.
+const moneyOrDash = (n: number | null | undefined) =>
+  n == null ? "—" : formatCurrency(Number(n));
 import { cn } from "@/lib/utils";
 
 export interface BillsTabProps {
@@ -203,9 +208,11 @@ export function BillsTab({
     );
   }
 
-  const outstanding = rows
-    .filter((r) => r.status === "received" || r.status === "partially_paid")
-    .reduce((sum, r) => sum + r.balance, 0);
+  const openRows = rows.filter((r) => r.status === "received" || r.status === "partially_paid");
+  // Cost-leak fix — a hidden project bill blanks the sum (never a partial total).
+  const outstanding = openRows.some((r) => r.balance == null)
+    ? null
+    : openRows.reduce((sum, r) => sum + r.balance, 0);
 
   const AP_BUCKET_CARDS = [
     { key: "current" as const, label: "Current", tone: "text-[var(--brand-status-green)]" },
@@ -385,7 +392,7 @@ export function BillsTab({
           <p className="text-muted-foreground ml-auto text-[11px]">
             Outstanding in view:{" "}
             <span className="text-brand-charcoal font-semibold">
-              {formatCurrency(outstanding)}
+              {outstanding == null ? "—" : formatCurrency(outstanding)}
             </span>
           </p>
           {canEdit && (
@@ -477,10 +484,10 @@ export function BillsTab({
                       </span>
                     </TableCell>
                     <TableCell className="text-right text-xs font-semibold tabular-nums">
-                      {formatCurrency(Number(r.total))}
+                      {r.total == null ? "—" : formatCurrency(Number(r.total))}
                     </TableCell>
                     <TableCell className="text-right text-xs tabular-nums">
-                      {formatCurrency(r.balance)}
+                      {r.balance == null ? "—" : formatCurrency(r.balance)}
                     </TableCell>
                   </TableRow>
                 );
@@ -1007,13 +1014,13 @@ function BillDetailDialog({
           ) : (
             <div className="space-y-4">
               <div className="space-y-1.5 text-xs">
-                <Row label="Subtotal" value={formatCurrency(Number(detail.bill.subtotal))} />
-                <Row label="Tax" value={formatCurrency(Number(detail.bill.tax_amount))} />
-                <Row label="Total" value={formatCurrency(Number(detail.bill.total))} strong />
+                <Row label="Subtotal" value={moneyOrDash(detail.bill.subtotal)} />
+                <Row label="Tax" value={moneyOrDash(detail.bill.tax_amount)} />
+                <Row label="Total" value={moneyOrDash(detail.bill.total)} strong />
                 {detail.paid > 0 && (
                   <Row label="Paid" value={`− ${formatCurrency(detail.paid)}`} />
                 )}
-                <Row label="Balance" value={formatCurrency(detail.balance)} strong />
+                <Row label="Balance" value={moneyOrDash(detail.balance)} strong />
               </div>
 
               <div className="space-y-2 border-t border-[var(--border)] pt-3">
@@ -1051,7 +1058,7 @@ function BillDetailDialog({
                           )}
                         </span>
                         <span className="text-brand-charcoal shrink-0 font-semibold tabular-nums">
-                          {formatCurrency(Number(p.amount))}
+                          {moneyOrDash(p.amount)}
                         </span>
                         {canEdit && detail.bill.status !== "void" && (
                           <button

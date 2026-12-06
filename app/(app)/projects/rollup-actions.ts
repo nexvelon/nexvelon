@@ -59,6 +59,9 @@ export async function getProjectCostRollupAction(
 // PROJ2-4a — redact the financial legs (labour/spent/margin) across ALL levels
 // of the rollup (project, each cost center, each job) for non-financials callers.
 function redactRollup(rollup: ProjectCostRollup): void {
+  // Cost-leak fix (docs/COST_VISIBILITY_CROSS_MODULE.md §4.1) — "Materials" is
+  // project cost (lot cost × quantity on the project) and was never blanked.
+  rollup.perProject.materials = null;
   rollup.perProject.labour = null;
   rollup.perProject.sub_labour = null;
   rollup.perProject.spent = null;
@@ -71,6 +74,7 @@ function redactRollup(rollup: ProjectCostRollup): void {
   // PROJ2-6b — the entire variance block is financial; dash it whole.
   rollup.perProject.variance = null;
   for (const k of Object.keys(rollup.perCostCenter)) {
+    rollup.perCostCenter[k].materials = null;
     rollup.perCostCenter[k].labour = null;
     rollup.perCostCenter[k].spent = null;
     rollup.perCostCenter[k].margin = null;
@@ -78,6 +82,7 @@ function redactRollup(rollup: ProjectCostRollup): void {
   // PROJ2-4c — at the Job level, redact the full financial leg (incl. invoiced /
   // billed_pct / po_committed) per §5a.
   for (const j of rollup.byJob) {
+    j.materials = null;
     j.labour = null;
     j.sub_labour = null;
     j.spent = null;

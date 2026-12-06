@@ -149,7 +149,7 @@ function makeRow(over: Partial<StockRow>): StockRow {
 
 async function materials(cc = "cc1"): Promise<number> {
   const r = await getProjectCostRollup("proj1");
-  return r.perCostCenter[cc].materials;
+  return r.perCostCenter[cc].materials ?? 0;
 }
 
 beforeEach(() => {

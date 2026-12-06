@@ -1,4 +1,5 @@
 "use server";
+import { canSeeProjectCost, isProjectTagged } from "@/lib/permissions/project-attributed-cost";
 import { can } from "@/lib/permissions/resolve";
 
 // FIN-1 — Financials server actions. Read-only in this chunk: every action is
@@ -425,13 +426,43 @@ function revalidateBill(projectId?: string | null, purchaseOrderId?: string | nu
   if (purchaseOrderId) revalidatePath("/purchase-orders");
 }
 
+// Cost-leak fix (docs/COST_VISIBILITY_CROSS_MODULE.md §4) — a bill attributed to a
+// project or job is project cost (it is the rollup's "billed cost" / "sub labour"),
+// so its amounts also need projects:viewCost. The bill itself stays listed (vendor,
+// number, dates, status); its money figures are null (never 0) and the UI shows "—".
+// Company-level AP totals (getApSummary) are not per-project and stay as they are.
+const BILL_MONEY = ["subtotal", "tax_amount", "total", "claimable_tax_amount"] as const;
+function hideBillMoney<B extends DbVendorBill>(b: B): B {
+  const out = { ...b } as Record<string, unknown>;
+  for (const k of BILL_MONEY) out[k] = null;
+  return out as B;
+}
+async function redactProjectBillRows(rows: BillListRow[]): Promise<BillListRow[]> {
+  if (!rows.some((r) => isProjectTagged(r)) || (await canSeeProjectCost())) return rows;
+  return rows.map((r) =>
+    isProjectTagged(r)
+      ? ({ ...hideBillMoney(r), balance: null, paid: null } as unknown as BillListRow)
+      : r
+  );
+}
+async function redactProjectBillDetail(d: BillDetail | null): Promise<BillDetail | null> {
+  if (!d || !isProjectTagged(d.bill) || (await canSeeProjectCost())) return d;
+  return {
+    ...d,
+    bill: hideBillMoney(d.bill),
+    payments: d.payments.map((p) => ({ ...p, amount: null as unknown as number })),
+    paid: null as unknown as number,
+    balance: null as unknown as number,
+  };
+}
+
 export async function listBillsAction(
   filters: BillFilters = {}
 ): Promise<ActionResult<BillListRow[]>> {
   try {
     const denied = await requireFinancialsView();
     if (denied) return { ok: false, error: denied };
-    return { ok: true, data: await listBills(filters) };
+    return { ok: true, data: await redactProjectBillRows(await listBills(filters)) };
   } catch (e) {
     return fail(e);
   }
@@ -450,7 +481,7 @@ export async function listBillsForSubcontractorAction(
     const denied = await requireFinancialsView();
     if (denied) return { ok: false, error: denied };
     if (!subcontractorId) return { ok: true, data: [] };
-    return { ok: true, data: await listBills({ subcontractorId }) };
+    return { ok: true, data: await redactProjectBillRows(await listBills({ subcontractorId })) };
   } catch (e) {
     return fail(e);
   }
@@ -463,7 +494,7 @@ export async function getBillByIdAction(
     const denied = await requireFinancialsView();
     if (denied) return { ok: false, error: denied };
     if (!id) return { ok: false, error: "No bill specified." };
-    return { ok: true, data: await getBillById(id) };
+    return { ok: true, data: await redactProjectBillDetail(await getBillById(id)) };
   } catch (e) {
     return fail(e);
   }
@@ -476,7 +507,10 @@ export async function listBillsForPurchaseOrderAction(
     const denied = await requireFinancialsView();
     if (denied) return { ok: false, error: denied };
     if (!purchaseOrderId) return { ok: true, data: [] };
-    return { ok: true, data: await listBillsForPurchaseOrder(purchaseOrderId) };
+    return {
+      ok: true,
+      data: await redactProjectBillRows(await listBillsForPurchaseOrder(purchaseOrderId)),
+    };
   } catch (e) {
     return fail(e);
   }

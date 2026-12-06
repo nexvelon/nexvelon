@@ -61,7 +61,9 @@ const EXCLUDED_CUSTODY = new Set(["lost", "returned"]);
 // always fills real numbers; null only ever appears post-redaction.
 export interface CostCenterRollup {
   contract: number;
-  materials: number;
+  // Project cost (stock cost on the project) — null post-redaction without
+  // projects:viewCost (cost-leak fix, docs/COST_VISIBILITY_CROSS_MODULE.md).
+  materials: number | null;
   labour: number | null;
   spent: number | null;
   margin: number | null;
@@ -93,7 +95,8 @@ export interface JobVarianceBlock {
 export interface ProjectRollup {
   contract: number;
   invoiced: number;
-  materials: number;
+  // Project cost — null post-redaction without projects:viewCost.
+  materials: number | null;
   labour: number | null;
   // SUB-4 — Σ sub-attributed vendor-bill subtotals (tax excluded). CANONICAL
   // cost: folded INTO spent/margin (unlike billed_cost). Financials-redactable.
@@ -123,7 +126,8 @@ export interface DbJobRollup {
   title: string;
   status: string;
   contract: number;
-  materials: number;
+  // Project cost — null post-redaction without projects:viewCost.
+  materials: number | null;
   labour: number | null;
   // SUB-4 — Σ sub-attributed vendor-bill subtotals for this Job (in spent/margin).
   sub_labour: number | null;
@@ -374,7 +378,7 @@ export async function getProjectCostRollup(
     const r = perCostCenter[cc.id];
     const acc = jobById.get(cc.job_id) ?? { contract: 0, materials: 0, labour: 0 };
     acc.contract = round2(acc.contract + r.contract);
-    acc.materials = round2(acc.materials + r.materials);
+    acc.materials = round2(acc.materials + (r.materials ?? 0));
     acc.labour = round2(acc.labour + (r.labour ?? 0));
     jobById.set(cc.job_id, acc);
   }

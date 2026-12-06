@@ -56,7 +56,7 @@ export function ProjectRollupCard({
       <div className="flex flex-wrap items-start gap-x-8 gap-y-3">
         <Stat label="Contract value" value={formatCurrency(rollup.contract)} />
         <Stat label="Invoiced" value={formatCurrency(rollup.invoiced)} />
-        <Stat label="Materials cost" value={formatCurrency(rollup.materials)} />
+        <Stat label="Materials cost" value={rollup.materials == null ? "—" : formatCurrency(rollup.materials)} />
         {canSeeFinancials && rollup.labour !== null && (
           <Stat label="Labour cost" value={formatCurrency(rollup.labour)} />
         )}
@@ -118,7 +118,7 @@ export function CostCenterRollupChips({
   return (
     <div className="mt-1.5 flex flex-wrap gap-1.5">
       <Chip label="Contract" value={formatCurrency(cc.contract)} />
-      <Chip label="Materials" value={formatCurrency(cc.materials)} />
+      <Chip label="Materials" value={cc.materials == null ? "—" : formatCurrency(cc.materials)} />
       {canSeeFinancials && cc.labour !== null && (
         <Chip label="Labour" value={formatCurrency(cc.labour)} />
       )}

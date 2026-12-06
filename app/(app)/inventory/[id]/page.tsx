@@ -17,6 +17,10 @@ import {
 } from "@/lib/api/stock-movements";
 import { listInvoicesForProduct } from "@/lib/api/invoices";
 import { listStockAdjustmentsForProduct } from "@/lib/api/stock-adjustments";
+import {
+  projectAttributedGates,
+  redactRowsCost,
+} from "@/lib/permissions/project-attributed-cost";
 import { ProductDetailClient } from "./ProductDetailClient";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
 
@@ -66,12 +70,20 @@ export default async function ProductDetailPage({
   // cost from the wire when the caller lacks inventory:viewCost. Redaction is null
   // (never zeroed, §2.8); the client also hides these behind `showCost`.
   const productSafe = gates.inventoryCost ? product : { ...product, default_unit_cost: null };
-  const stock = gates.inventoryCost ? stockRaw : stockRaw.map((s) => ({ ...s, unit_cost: null }));
+  // Cost-leak fix (docs/COST_VISIBILITY_CROSS_MODULE.md §4) — a lot sitting on a
+  // project cost centre, and a PO tagged to a project or job, are project cost: they
+  // also need projects:viewCost. The lot and its job location stay visible.
+  const pg = await projectAttributedGates(gates.inventoryCost);
+  const stock = stockRaw.map((s) =>
+    pg.moduleCost && (!s.current_cost_center_id || pg.projectCost) ? s : { ...s, unit_cost: null }
+  );
   const poHistory: (Omit<ProductPurchaseHistoryRow, "unit_cost"> & {
     unit_cost: number | null;
-  })[] = gates.inventoryCost
-    ? poHistoryRaw
-    : poHistoryRaw.map((r) => ({ ...r, unit_cost: null }));
+  })[] = redactRowsCost(
+    poHistoryRaw as (Omit<ProductPurchaseHistoryRow, "unit_cost"> & { unit_cost: number | null })[],
+    "unit_cost",
+    pg
+  );
   // Stock movements carry no cost field, so nothing to redact there.
   const movements = movementsRaw;
 
