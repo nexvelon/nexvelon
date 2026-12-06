@@ -17,8 +17,10 @@ const body = (src: string, fn: string) => {
   return src.slice(i, src.indexOf("export async function", i + 10));
 };
 
+// Warehouse is excluded: Step 3 (0158) then removed its subcontractor rate and vendor
+// banking access on purpose (Jay's target — no money figures, no banking).
 describe("nobody gained or lost anything", () => {
-  it.each(ALL_ROLES)("%s", (role) => {
+  it.each(ALL_ROLES.filter((r) => r !== "Warehouse"))("%s", (role) => {
     expect(hasPermission(role, "subcontractors", "viewCost")).toBe(hasPermission(role, "subcontractors", "view"));
     const couldEditSub = hasPermission(role, "subcontractors", "create") || hasPermission(role, "subcontractors", "edit");
     expect(hasPermission(role, "subcontractors", "editCost")).toBe(couldEditSub);

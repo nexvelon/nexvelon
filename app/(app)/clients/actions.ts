@@ -551,7 +551,8 @@ export async function hardDeleteClientAction(
 export async function listSitesAction(
   filters?: { clientId?: string; status?: DbSiteStatus; search?: string }
 ): Promise<ActionResult<DbSiteWithClient[]>> {
-  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("clients"); if (__gate) return __gate; }
+  // PERM-GRANULAR-1 Step 3a — the Sites list is sites:view (was clients:view).
+  /* PERM-ENFORCE-1 */ { const __gate = await requireModule("sites"); if (__gate) return __gate; }
   try {
     return { ok: true, data: await listSites(filters ?? {}) };
   } catch (e) {

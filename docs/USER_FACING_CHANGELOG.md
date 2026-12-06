@@ -116,6 +116,26 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Roles — Warehouse and Accountant set up; Sites and stock tasks have their own switches (PERM-GRANULAR-1, Step 3)
+
+- **Sites** has its own view switch (Sites → view), separate from Clients. Everyone who
+  saw Sites still does. You can now give someone Sites without Clients.
+- **Stock tasks:** deleting a part (Inventory → delete), adding stock manually (Inventory
+  → manage) and reversing a received PO (Purchase Orders → delete) are three separate
+  switches. Before, all three were Inventory → delete.
+- **Warehouse role:**
+  - Sees: Projects (never quotes, never a project's money), Sites, Inventory (full,
+    including the three stock tasks), Purchase Orders, Returns, work orders, Scheduling,
+    Vendors and Activity, company-wide.
+  - Doesn't see: Clients, Service Contracts, Quotes, Invoices / payments, vendor banking,
+    Reports, Devices, or subcontractor rates.
+- **Accountant role:**
+  - Sees: company-wide, plus every service contract whoever sold it; everything
+    financial, Quotes with margin, project cost, Inventory, Purchase Orders, Returns,
+    Reports and Vendors.
+  - Doesn't see: Scheduling or Devices.
+- Every "no" is a switch you can turn back on for the role or for one person.
+
 ### Permissions — subcontractor rates and vendor banking have their own switches (PERM-GRANULAR-1, Step 2.4)
 
 - **Subcontractor labour rate:**

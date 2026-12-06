@@ -144,6 +144,7 @@ export const WIDGET_META: Record<WidgetId, WidgetMeta> = {
     // offers; a user who can create none never sees it (Step 5).
     anyOf: [
       { resource: "clients", action: "create" },
+      { resource: "sites", action: "create" },
       { resource: "quotes", action: "create" },
       { resource: "inventory", action: "create" },
     ],

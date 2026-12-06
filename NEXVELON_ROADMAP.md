@@ -361,6 +361,19 @@ Each line is scoped to a single Claude Code paste.
       - **2.4 (migration 0157):** subcontractor labour rate is `subcontractors:viewCost` /
         `editCost`; vendor banking changes are `vendors:manage`. Each went to exactly the
         roles that held it before: matrix 329 → 337, audit 135 → 143.
+      - **✅ Step 3 (migration 0158):**
+        - `sites:view` split from `clients:view`.
+        - Stock tasks split from `inventory:delete`: delete a part, add stock manually
+          (`inventory:manage`), reverse a received PO (`purchaseOrders:delete`).
+        - Warehouse and Accountant set to Jay's target.
+        - Matrix 337 → 339 (+12, −10), audit 143 → 165.
+        - Live check `supabase/tests/perm_granular_1_step3_roles_check.sql`: 21 checks.
+        - Known gaps:
+          - `clients` rows aren't module-gated in the database, so Clients is hidden from
+            Warehouse in the app only.
+          - PO receive is still `inventory:edit` (same as edit / issue).
+          - Warehouse "own figures" dashboard vs company-wide: the dashboard follows the
+            level.
       - Still to split:
         subcontractor labour rate (no view cell today); vendor banking writes (via
         `inventory:edit`); and the database holes for inventory, PO lines, vendors, quote

@@ -125,6 +125,9 @@ export function ProductDetailClient({
   const showCost = hasPermission(role, "inventory", "viewCost");
   // PARTS-1: deleting a part is gated; the server action enforces the same.
   const canDelete = hasPermission(role, "inventory", "delete");
+  // PERM-GRANULAR-1 Step 3b — each stock task is its own switch.
+  const canAddStock = hasPermission(role, "inventory", "manage");
+  const canReverseReceipt = hasPermission(role, "purchaseOrders", "delete");
   // MOVE-1: moving/assigning stock is an operational op (Admin + PM).
   const canMove = hasPermission(role, "inventory", "edit");
   // SERIAL-1: serialized parts intake one row per unit, each with a serial.
@@ -552,7 +555,7 @@ export function ProductDetailClient({
                   Reorder
                 </Button>
               )}
-            {canDelete && (
+            {canAddStock && (
               <Button
                 size="sm"
                 variant="outline"
@@ -876,7 +879,7 @@ export function ProductDetailClient({
                                           >
                                             Delete unit
                                           </DropdownMenuItem>
-                                          {canDelete && s.po_number && (
+                                          {canReverseReceipt && s.po_number && (
                                             <DropdownMenuItem
                                               className="text-red-600 focus:text-red-700"
                                               onClick={() =>

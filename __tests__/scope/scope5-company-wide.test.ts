@@ -137,12 +137,17 @@ describe("the level, in one place", () => {
     }
   });
 
-  it("the new cells are never grid columns and no role holds them by default — Admin included", () => {
+  it("the new cells are never grid columns; only Warehouse and Accountant hold them by default (PERM-GRANULAR-1 Step 3)", () => {
     expect(ALL_ACTIONS).not.toContain("viewCompany");
     expect(ALL_ACTIONS).not.toContain("viewAllContracts");
-    for (const perms of Object.values(ROLE_PERMISSIONS)) {
-      expect(perms.some((p) => p.resource === "records" && (p.action === "viewCompany" || p.action === "viewAllContracts"))).toBe(false);
-    }
+    const holders = (action: string) =>
+      Object.entries(ROLE_PERMISSIONS)
+        .filter(([, perms]) => perms.some((p) => p.resource === "records" && p.action === action))
+        .map(([role]) => role)
+        .sort();
+    // Jay: Accountant — company-wide plus see-all-service-contracts; Warehouse — company-wide.
+    expect(holders("viewCompany")).toEqual(["Accountant", "Warehouse"]);
+    expect(holders("viewAllContracts")).toEqual(["Accountant"]);
   });
 
   it("the banner says what company-wide shows, and whether contracts are in it", () => {
