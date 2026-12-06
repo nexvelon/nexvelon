@@ -14,6 +14,10 @@ import { listCategories } from "@/lib/api/categories";
 import { listRecentMovements } from "@/lib/api/stock-movements";
 import { listStockAllocations } from "@/lib/api/inventory-allocations";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
+import {
+  projectAttributedGates,
+  redactRowsCost,
+} from "@/lib/permissions/project-attributed-cost";
 import { InventoryPageClient } from "./InventoryPageClient";
 
 export const dynamic = "force-dynamic";
@@ -49,10 +53,12 @@ export default async function InventoryPage() {
         avgCost: null,
         quoteDefaultMargin: null,
       }));
-  const purchaseOrders = gates.inventoryCost
-    ? purchaseOrdersRaw
-    : purchaseOrdersRaw.map((po) => ({ ...po, total: null }));
-  const allocations = gates.inventoryCost
+  // Cost-leak fix (docs/COST_VISIBILITY_CROSS_MODULE.md §4) — a figure about a
+  // project also needs projects:viewCost: PO totals on project/job POs, and every
+  // allocation value (each one is stock sitting on a project).
+  const pg = await projectAttributedGates(gates.inventoryCost);
+  const purchaseOrders = redactRowsCost(purchaseOrdersRaw, "total", pg);
+  const allocations = pg.moduleCost && pg.projectCost
     ? allocationsRaw
     : allocationsRaw.map((proj) => ({
         ...proj,

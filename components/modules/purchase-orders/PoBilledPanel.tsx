@@ -15,7 +15,8 @@ export function PoBilledPanel({
   orderedTotal,
 }: {
   purchaseOrderId: string;
-  orderedTotal: number;
+  // null when the PO's costs are hidden from this caller (cost-leak fix).
+  orderedTotal: number | null;
 }) {
   const [bills, setBills] = useState<BillListRow[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -38,9 +39,15 @@ export function PoBilledPanel({
   // Bill totals here (tax included) — this compares against the PO's own
   // ordered total, which is also tax-exclusive line cost... so use subtotal to
   // keep the comparison like-for-like.
-  const billedSubtotal =
-    Math.round(bills.reduce((s, b) => s + Number(b.subtotal), 0) * 100) / 100;
-  const remaining = Math.round((orderedTotal - billedSubtotal) * 100) / 100;
+  // Cost-leak fix — any hidden figure blanks the sums too (no partial totals).
+  const hidden = orderedTotal == null || bills.some((b) => b.subtotal == null);
+  const billedSubtotal = hidden
+    ? null
+    : Math.round(bills.reduce((s, b) => s + Number(b.subtotal), 0) * 100) / 100;
+  const remaining =
+    hidden || orderedTotal == null || billedSubtotal == null
+      ? null
+      : Math.round((orderedTotal - billedSubtotal) * 100) / 100;
 
   return (
     <div
@@ -56,7 +63,7 @@ export function PoBilledPanel({
         <Figure
           label="Left to bill"
           value={remaining}
-          tone={remaining < 0 ? "text-red-600" : undefined}
+          tone={remaining != null && remaining < 0 ? "text-red-600" : undefined}
         />
       </div>
       <ul className="space-y-1">
@@ -70,12 +77,12 @@ export function PoBilledPanel({
               {b.status === "void" && " · void"}
             </span>
             <span className="tabular-nums">
-              {formatCurrency(Number(b.subtotal))}
+              {b.subtotal == null ? "—" : formatCurrency(Number(b.subtotal))}
             </span>
           </li>
         ))}
       </ul>
-      {remaining < 0 && (
+      {remaining != null && remaining < 0 && (
         <p className="text-[11px] text-red-600">
           Billed more than ordered — worth checking against the PO.
         </p>
@@ -90,14 +97,14 @@ function Figure({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   tone?: string;
 }) {
   return (
     <div>
       <p className="text-muted-foreground text-[10px] uppercase">{label}</p>
       <p className={cn("tabular-nums font-medium", tone ?? "text-brand-charcoal")}>
-        {formatCurrency(value)}
+        {value == null ? "—" : formatCurrency(value)}
       </p>
     </div>
   );

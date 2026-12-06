@@ -3,6 +3,7 @@ import { requireModule, requireAnyModule } from "@/lib/permissions/module-access
 import type { Refusal } from "@/lib/permissions/refusal";
 import { can } from "@/lib/permissions/resolve";
 import { inventoryCostGates, defaultCostOrZero } from "@/lib/permissions/inventory-cost";
+import { canSeeProjectCost } from "@/lib/permissions/project-attributed-cost";
 import { checkReason, recordStockAdjustment } from "@/lib/api/stock-adjustments";
 
 // INV-2b — server actions for product catalog CRUD. Mirrors the
@@ -110,9 +111,11 @@ export async function listStockForProductAction(
     const rows = await listStockForProduct(productId);
     const { anyCost } = await resolveFieldGates();
     // SEC-1 — per-lot unit_cost is redacted (→ null) for non-cost-trusted callers.
-    const data: RedactedStock[] = anyCost
-      ? rows
-      : rows.map((s) => ({ ...s, unit_cost: null }));
+    // Cost-leak fix — a lot sitting on a project cost centre also needs projects:viewCost.
+    const projectCost = await canSeeProjectCost();
+    const data: RedactedStock[] = rows.map((s) =>
+      anyCost && (!s.current_cost_center_id || projectCost) ? s : { ...s, unit_cost: null }
+    );
     return { ok: true, data };
   } catch (e) {
     return fail(e);

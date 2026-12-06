@@ -89,6 +89,19 @@ export interface PurchaseOrderLineWithProduct extends DbPurchaseOrderLine {
 export interface PurchaseOrderDetail {
   header: DbPurchaseOrder & { vendor_name: string };
   lines: PurchaseOrderLineWithProduct[];
+  // Cost-leak fix — true when the caller may not see this PO's costs (a PO tagged to
+  // a project or job, read without projects:viewCost). Line unit_cost and the
+  // header tax_amount are then null on the wire and the UI shows "—".
+  costs_hidden?: boolean;
+}
+
+/** The detail with every money figure nulled (costs_hidden = true). */
+export function redactPurchaseOrderDetailCosts(d: PurchaseOrderDetail): PurchaseOrderDetail {
+  return {
+    header: { ...d.header, tax_amount: null },
+    lines: d.lines.map((l) => ({ ...l, unit_cost: null as unknown as number })),
+    costs_hidden: true,
+  };
 }
 
 /** PARTS-2 — one PO that included a given product, with this product's line. */
@@ -102,6 +115,10 @@ export interface ProductPurchaseHistoryRow {
   quantity: number;
   unit_cost: number;
   received_qty: number;
+  // Cost-leak fix — the PO's project/job tag, so a project PO's cost can be
+  // redacted without projects:viewCost.
+  project_id: string | null;
+  job_id: string | null;
 }
 
 // The header + lines payload used by create/update.
@@ -185,6 +202,8 @@ export async function getPurchaseOrdersByProduct(
       quantity: Number(l.quantity),
       unit_cost: Number(l.unit_cost),
       received_qty: Number(l.received_qty),
+      project_id: h.project_id ?? null,
+      job_id: h.job_id ?? null,
     });
   }
 

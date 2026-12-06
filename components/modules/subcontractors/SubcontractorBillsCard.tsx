@@ -65,9 +65,12 @@ export function SubcontractorBillsCard({ subcontractorId }: { subcontractorId: s
 
   // Void bills don't count toward billed/paid/outstanding.
   const live = rows.filter((r) => r.status !== "void");
-  const totalBilled = live.reduce((s, r) => s + Number(r.total), 0);
-  const totalPaid = live.reduce((s, r) => s + r.paid, 0);
-  const openBalance = live.reduce((s, r) => s + Math.max(0, r.balance), 0);
+  // Cost-leak fix — a project bill read without projects:viewCost has null amounts;
+  // then the sums are "—" too (never a partial total).
+  const anyHidden = live.some((r) => r.total == null);
+  const totalBilled = anyHidden ? null : live.reduce((s, r) => s + Number(r.total), 0);
+  const totalPaid = anyHidden ? null : live.reduce((s, r) => s + r.paid, 0);
+  const openBalance = anyHidden ? null : live.reduce((s, r) => s + Math.max(0, r.balance), 0);
 
   return (
     <Card className="space-y-4 p-4 shadow-sm">
@@ -76,7 +79,7 @@ export function SubcontractorBillsCard({ subcontractorId }: { subcontractorId: s
         <div className="flex flex-wrap gap-2">
           <Summary label="Billed" value={totalBilled} />
           <Summary label="Paid" value={totalPaid} tone="text-[var(--brand-status-green)]" />
-          <Summary label="Outstanding" value={openBalance} tone={openBalance > 0 ? "text-[#8a6d1f]" : undefined} />
+          <Summary label="Outstanding" value={openBalance} tone={openBalance != null && openBalance > 0 ? "text-[#8a6d1f]" : undefined} />
         </div>
       </div>
 
@@ -131,10 +134,10 @@ export function SubcontractorBillsCard({ subcontractorId }: { subcontractorId: s
                   </TableCell>
                   <TableCell className="text-xs">{STATUS_LABEL[r.status] ?? r.status}</TableCell>
                   <TableCell className="text-right text-xs font-semibold tabular-nums">
-                    {formatCurrency(Number(r.total))}
+                    {r.total == null ? "—" : formatCurrency(Number(r.total))}
                   </TableCell>
                   <TableCell className="text-right text-xs tabular-nums">
-                    {r.status === "void" ? "—" : formatCurrency(r.balance)}
+                    {r.status === "void" || r.balance == null ? "—" : formatCurrency(r.balance)}
                   </TableCell>
                 </TableRow>
               ))}
@@ -146,12 +149,12 @@ export function SubcontractorBillsCard({ subcontractorId }: { subcontractorId: s
   );
 }
 
-function Summary({ label, value, tone }: { label: string; value: number; tone?: string }) {
+function Summary({ label, value, tone }: { label: string; value: number | null; tone?: string }) {
   return (
     <span className="text-muted-foreground inline-flex items-center gap-1.5 rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px]">
       {label}{" "}
       <span className={cn("font-semibold tabular-nums", tone ?? "text-brand-charcoal")}>
-        {formatCurrency(value)}
+        {value == null ? "—" : formatCurrency(value)}
       </span>
     </span>
   );

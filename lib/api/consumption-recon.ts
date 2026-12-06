@@ -86,7 +86,7 @@ export async function getProjectConsumptionReconciliation(
 
   const pv = rollup.perProject.variance;
   const planned = round2(pv?.estimated.materials ?? 0);
-  const actual = round2(pv?.actual.materials ?? rollup.perProject.materials);
+  const actual = round2(pv?.actual.materials ?? rollup.perProject.materials ?? 0);
   const variance = round2(actual - planned);
   return {
     project_id: projectId,

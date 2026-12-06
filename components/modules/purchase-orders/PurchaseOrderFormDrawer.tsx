@@ -133,6 +133,10 @@ export function PurchaseOrderFormDrawer({
   const editable = mode.kind === "create" || isEditableStatus(status);
   const { role } = useRole();
   const isAdmin = role === "Admin";
+  // Cost-leak fix — a project/job PO read without projects:viewCost arrives with its
+  // costs blanked; show "—" and keep the cost inputs read-only (the server keeps the
+  // stored costs on save).
+  const costsHidden = !!init?.costs_hidden;
 
   // PO-2 — PDF preview modal. Props are assembled server-side on demand (only
   // meaningful for a persisted PO), then handed to the preview pane.
@@ -169,7 +173,7 @@ export function PurchaseOrderFormDrawer({
             product_id: l.product_id,
             description: l.description ?? "",
             quantity: l.quantity,
-            unit_cost: Number(l.unit_cost),
+            unit_cost: l.unit_cost == null ? 0 : Number(l.unit_cost),
           };
         })
       : [newLine()]
@@ -395,7 +399,7 @@ export function PurchaseOrderFormDrawer({
           {isEdit && mode.kind === "edit" ? (
             <PoBilledPanel
               purchaseOrderId={mode.detail.header.id}
-              orderedTotal={total}
+              orderedTotal={costsHidden ? null : total}
             />
           ) : null}
 
@@ -407,7 +411,7 @@ export function PurchaseOrderFormDrawer({
               <span className="text-muted-foreground text-[11px]">
                 Total{" "}
                 <span className="text-brand-navy font-medium">
-                  {formatCurrency(total)}
+                  {costsHidden ? "—" : formatCurrency(total)}
                 </span>
               </span>
             </div>
@@ -496,7 +500,9 @@ export function PurchaseOrderFormDrawer({
                       type="number"
                       min={0}
                       step="0.01"
-                      value={l.unit_cost}
+                      value={costsHidden ? "" : l.unit_cost}
+                      placeholder={costsHidden ? "—" : undefined}
+                      disabled={costsHidden}
                       onChange={(e) =>
                         patchLine(l.key, {
                           unit_cost: Math.max(0, parseFloat(e.target.value) || 0),
@@ -511,7 +517,7 @@ export function PurchaseOrderFormDrawer({
                       Line total
                     </Label>
                     <div className="text-brand-navy flex h-7 items-center justify-end text-xs font-medium">
-                      {formatCurrency(l.quantity * l.unit_cost)}
+                      {costsHidden ? "—" : formatCurrency(l.quantity * l.unit_cost)}
                     </div>
                   </div>
                 </div>
@@ -714,6 +720,8 @@ export function PurchaseOrderFormDrawer({
 // per-line received/ordered indicator (ready for PO-4) and the running total.
 function ReadOnlyDetail({ detail }: { detail: PurchaseOrderDetail }) {
   const { header, lines } = detail;
+  const hidden = !!detail.costs_hidden;
+  const money = (n: number) => (hidden ? "—" : formatCurrency(n));
   const total = lines.reduce(
     (s, l) => s + Number(l.quantity) * Number(l.unit_cost),
     0
@@ -734,7 +742,7 @@ function ReadOnlyDetail({ detail }: { detail: PurchaseOrderDetail }) {
           <span>
             Total{" "}
             <span className="text-brand-navy font-medium">
-              {formatCurrency(total)}
+              {money(total)}
             </span>
           </span>
         </div>
@@ -752,12 +760,12 @@ function ReadOnlyDetail({ detail }: { detail: PurchaseOrderDetail }) {
                   {l.product_name ?? l.description ?? "—"}
                 </span>
                 <span className="text-brand-navy font-medium">
-                  {formatCurrency(Number(l.quantity) * Number(l.unit_cost))}
+                  {money(Number(l.quantity) * Number(l.unit_cost))}
                 </span>
               </div>
               <div className="text-muted-foreground mt-0.5 flex items-center gap-3 text-[11px]">
                 <span>Qty {l.quantity}</span>
-                <span>@ {formatCurrency(Number(l.unit_cost))}</span>
+                <span>@ {money(Number(l.unit_cost))}</span>
                 <span>
                   Received {l.received_qty} / {l.quantity}
                 </span>

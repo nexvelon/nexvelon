@@ -8,6 +8,10 @@ import { getVendors } from "@/lib/api/vendors";
 import { listProducts } from "@/lib/api/products";
 import { listVocab } from "@/lib/api/inventory-vocab";
 import { resolveFieldGates } from "@/lib/permissions/field-redaction";
+import {
+  projectAttributedGates,
+  redactRowsCost,
+} from "@/lib/permissions/project-attributed-cost";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +27,12 @@ export default async function PurchaseOrdersPage() {
   // SEC-1 — the PO total is Σ qty×unit_cost; strip it from the wire when the
   // caller lacks inventory:viewCost (null, not zeroed §2.8), matching the
   // inventory PurchaseOrdersTab which already gates this column.
-  const orders = gates.inventoryCost
-    ? ordersRaw
-    : ordersRaw.map((po) => ({ ...po, total: null }));
+  // Cost-leak fix — a PO tagged to a project or job also needs projects:viewCost.
+  const orders = redactRowsCost(
+    ordersRaw,
+    "total",
+    await projectAttributedGates(gates.inventoryCost)
+  );
 
   // Vendor select offers active vendors only; product picker is sku/name/cost.
   const vendorOptions = vendors

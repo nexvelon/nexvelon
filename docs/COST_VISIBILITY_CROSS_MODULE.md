@@ -1,4 +1,4 @@
-# Cost visibility across modules: report for Jay (nothing changed)
+# Cost visibility across modules: report for Jay
 
 **Question.** A Project Manager holds `inventory:viewCost` and `inventory:editCost` but, deliberately, not `projects:viewCost` or `projects:editCost`. Can project cost be reached around that restriction?
 
@@ -71,3 +71,24 @@ Two things this rule deliberately doesn't change:
 Those are catalogue and quote figures, governed by their own switches. If you want a PM to never see a cost that will become project cost, turn off `quotes:viewMargin` and `inventory:viewCost` for PM as well.
 
 **Size:** points 1–4 are app changes (a day's chunk). Point 5 is a database chunk like 0152. Point 6 is your decision.
+
+## 5. Status (cost-leak fix, 2026-12-06): points 1–4 done
+
+Jay: "Fix cost leaks". One helper carries the rule: `lib/permissions/project-attributed-cost.ts`. It needs the module's cost switch, plus `projects:viewCost` when the record is tied to a project or job. Redaction is null (never 0), and the record stays visible.
+
+| Gap (§2) | Now |
+|---|---|
+| Project / cost-centre "Materials" | blanked in `redactRollup` (project, cost centre, job) and the job page's `redactJob` |
+| Job materials and PO totals in the job page data | materials nulled; PO totals nulled without `projects:viewCost` |
+| Billable materials (invoices) | lot cost needs `inventory:viewCost` **and** `projects:viewCost` |
+| Allocations by project | every value needs both switches |
+| Part page: lots on a job | lot cost nulled for lots on a project cost centre; PO-history cost nulled for project POs; also the quote builder's lot picker |
+| PO lines / PDF on project POs | list totals and detail costs nulled. The PDF is refused. On edit, the stored costs are restored (a blanked drawer can't zero them). Receiving is unaffected (it reads costs on the server). |
+| Vendor bills per project/job | amounts, paid, balance and payment amounts nulled; sums that include a hidden bill show "—". Company-level AP totals are unchanged. |
+| Activity log | cost/rate values show "••••" unless the reader holds the matching switch (`inventory:viewCost`, `subcontractors:viewCost`, `projects:viewCost`). `cost_center` labels are untouched. |
+
+**Still open:**
+- **Point 5, the database.** `inventory_products`, `inventory_stock`, `purchase_order_lines`, `vendor_bills` and `activity_log.changes` are still readable column-for-column by a signed-in account through the API. That needs the 0152 treatment: column REVOKE plus gated RPCs. It's a separate chunk.
+- **Point 6, quote conversion.** Your decision.
+- **Issuing a project PO** still emails the PDF to the vendor for a person without `projects:viewCost`. It goes to the vendor; nothing is shown to the person issuing.
+- **Creating a project PO** still lets someone with `inventory:editCost` type line costs. Changing what feeds project cost (§3) is not covered by points 1–4.

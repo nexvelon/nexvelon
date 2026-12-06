@@ -116,6 +116,30 @@
 > *"Users can now set a payment reminder cadence per client from the client
 > detail page."*
 
+### Security — project cost no longer shows through other screens (cost-leak fix)
+
+- A figure about a project now needs the **projects: see cost** switch on every
+  screen, not just the project's own Financials. Without it (Project Manager,
+  Warehouse, View-only by default), these show "—" in place of the money:
+  - the project page's **Materials cost**, per project and per cost centre;
+  - a job's **Materials spent** and the **totals of its purchase orders**;
+  - **POs tagged to a project or job**: the total in the PO lists, and the line
+    costs and tax when the PO is opened. The PO's **PDF** can't be built without
+    the switch. Warehouse can still open and receive the PO;
+  - Inventory → **Allocations** (stock sitting on projects): all values;
+  - a part's page: the **cost of lots that are on a job**, and the cost on
+    **purchase history rows from project POs**. The lot and its job location
+    still show;
+  - **vendor bills attributed to a project or job**: subtotal, tax, total, paid
+    and balance, and the sums that include them. The bill itself still lists;
+  - **billable materials** when building an invoice: the lot cost.
+- Saving a project PO whose costs you can't see keeps the costs already on it.
+  New lines take the part's default cost.
+- **Activity log:** cost changes (part default cost, lot cost, subcontractor rate,
+  tech cost rate, job-line cost) show "••••" for the values unless you hold the
+  matching cost switch. Who changed it, and when, still show.
+- Admin and Accountant see everything as before.
+
 ### Security — the database now enforces who can change what (PERM-DB-2)
 
 - **Changes need the right permission everywhere.** Settings lists, parts, stock,
