@@ -20,7 +20,23 @@ grants, matrix) on project `qtznaisrrcqvtggzghil`. Line numbers are at `e9ab77e`
 
 ---
 
-## 1a. Does the module permission gate before the scope level? — **No.**
+## 1a. Does the module permission gate before the scope level? — **Now yes (migration 0151).**
+
+> **Update — fixed by migration `0151_module_gate_before_scope.sql`** (applied live). Each
+> module's records and their child tables require `<module>:view` in the database as well as
+> scope. Clients, sites and contacts are deliberately not gated (other modules show them as
+> context).
+> - **Re-check, live:** the same Warehouse user (quotes:view denied, company-wide) now reads
+>   **0 of 11** quotes; with the switch on, 11 of 11.
+> - **Proof:** `supabase/tests/perm_granular_1_module_gate_check.sql` — denying each module
+>   hides exactly that module and nothing else (151 checks).
+> - **Live users:** every user's visible rows were identical before and after, except one
+>   project-less vendor bill (a test fixture). The Sales Rep could read it only because that
+>   table was open to every signed-in user.
+>
+> What follows is the finding as it stood before the fix.
+
+### Before 0151: **No.**
 
 **In the app:** yes. Every page sits behind `ModuleGate` (`resource:view`), and every
 server action calls `requireModule(resource)` before it reads.
@@ -51,7 +67,7 @@ Warehouse read every quote, including the `quotes.data` blob with cost and margi
 same applies to Accountant and anything else given company-wide. **Per the brief, the
 chunk stops here.**
 
-### What would make it safe (not built; for Jay to approve)
+### What would make it safe (item 1 done in 0151; item 2 still open)
 
 1. **Module gate in the database.** Add `nx_has_perm('<module>','view')` to each module's
    `SELECT` policies and to the per-record checks its child tables use:
